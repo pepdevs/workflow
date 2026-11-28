@@ -40,9 +40,10 @@ const HELP: Record<string, Help> = {
   status: {
     group: "Launch and watch", args: "", line: "sessions running now and their state",
     detail: [
-      "wf status [-a time] [-w window]",
+      "wf status [-a time] [-w window] [--json]",
       "-a time    the logs as they stood at YYYY-MM-DDTHH:MM (UTC)",
       "-w window  sessions with an event in the last N minutes, Nh or Nd; 60 by default",
+      "--json     the same sessions as one JSON document: state, pids, quiet seconds, running tool",
       "States:",
       "  working  events are arriving",
       `  stuck    no event for ${STATUS.quiet} min, or one tool for ${STATUS.tool} min`,
