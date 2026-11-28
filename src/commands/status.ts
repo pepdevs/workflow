@@ -231,7 +231,7 @@ export function statusPresentation(rows: StatusRow[], finished: number, processe
 }
 
 // Sessions with an event in the `window` minutes before `at`.
-export function statusCommand(flags: Record<string, string>, base: string | undefined, now: number): string {
+export function statusCommand(flags: Record<string, string>, base: string | undefined, now: number, asJson = false): string {
   const at = flags.a === undefined ? now : parseAt(flags.a);
   const window = flags.w === undefined ? STATUS.window : parseMinutes(flags.w);
   const from = at - window * 60_000;
@@ -259,6 +259,7 @@ export function statusCommand(flags: Record<string, string>, base: string | unde
     rows.push({ found, s, st, pids });
   }
   rows.sort((a, b) => STATE_ORDER.indexOf(a.st.state) - STATE_ORDER.indexOf(b.st.state) || b.st.lastEventAt - a.st.lastEventAt);
+  if (asJson) return statusJson(rows, at);
   const presentation = statusPresentation(rows.map(({ st, pids }) => ({ state: st.state, pids, running: st.running ? `${oneLine(st.running.name, 16)} ${dur(at - st.running.startedAt)}` : "-" })), finished, live !== null);
   if (rows.length === 0) return presentation.header;
   // Sessions launched by a listed session follow it, indented.
@@ -318,6 +319,32 @@ export function statusCommand(flags: Record<string, string>, base: string | unde
     "",
     table(["harness", "id", "skill", "directory", "title or first prompt", "model", "state", "pid", "quiet", "turn", "running", "last hour", "cost", "flags"], out, [7, 8, 9, 11, 12]),
   ].join("\n");
+}
+
+const iso = (ms: number) => new Date(ms).toISOString();
+
+// The listed sessions as one JSON document, for a launcher that acts on a session's state.
+// It carries no title or prompt text.
+function statusJson(rows: { found: Found; s: Session; st: Status; pids: number[] }[], at: number): string {
+  return JSON.stringify({
+    at: iso(at),
+    sessions: rows.map(({ found, s, st, pids }) => {
+      const launch = launchOf(s);
+      return {
+        harness: found.harness,
+        id: found.id,
+        skill: launch?.skill ?? null,
+        parent: launch?.parent ? `${launch.parent.harness}:${launch.parent.id}` : null,
+        cwd: s.cwd ?? null,
+        state: st.state,
+        pids,
+        lastEventAt: iso(st.lastEventAt),
+        quietSeconds: Math.round((at - st.lastEventAt) / 1000),
+        turnStartedAt: st.turnStartedAt === null ? null : iso(st.turnStartedAt),
+        running: st.running ? { name: st.running.name, startedAt: iso(st.running.startedAt) } : null,
+      };
+    }),
+  }, null, 2);
 }
 
 // Every live harness process with the root session it writes.

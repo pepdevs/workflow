@@ -9,3 +9,49 @@ harness  id         skill      directory  title or first prompt  model          
 grok     fixture-a  -          project    <text>                 grok-4.6       idle     -  123:54:02     -  -             $0.0  $79.6  -
 codex    623fe08c   -          <text>     <text>                 gpt-5.6-sol    idle     -  130:27:48     -  -             $0.0  $12.8  context 203k
 claude   d87437e1   implement  <text>     <text>                 claude-opus-5  idle     -  193:03:55     -  -             $0.0  $10.5  context 207k
+
+$ wf status -a 2002-03-02T05:00 -w 30d --json
+{
+  "at": "2002-03-02T05:00:00.000Z",
+  "sessions": [
+    {
+      "harness": "grok",
+      "id": "fixture-a33254bd3946",
+      "skill": null,
+      "parent": null,
+      "cwd": "/fixture/project",
+      "state": "idle",
+      "pids": [],
+      "lastEventAt": "2002-02-25T01:05:58.149Z",
+      "quietSeconds": 446042,
+      "turnStartedAt": null,
+      "running": null
+    },
+    {
+      "harness": "codex",
+      "id": "623fe08c-f089-4457-ab98-839fdfaf83f1",
+      "skill": null,
+      "parent": null,
+      "cwd": "<text>",
+      "state": "idle",
+      "pids": [],
+      "lastEventAt": "2002-02-24T18:32:12.051Z",
+      "quietSeconds": 469668,
+      "turnStartedAt": null,
+      "running": null
+    },
+    {
+      "harness": "claude",
+      "id": "d87437e1-d40c-4c63-aa05-9f9c3b05b112",
+      "skill": "implement",
+      "parent": null,
+      "cwd": "<text>",
+      "state": "idle",
+      "pids": [],
+      "lastEventAt": "2002-02-22T03:56:05.151Z",
+      "quietSeconds": 695035,
+      "turnStartedAt": null,
+      "running": null
+    }
+  ]
+}

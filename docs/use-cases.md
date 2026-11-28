@@ -34,11 +34,12 @@ wf ls codex -d 2002-02-14.. --size
 
 ## uc-10 What runs now
 
-Which sessions are running now, what is each one doing, and which are stuck or spiralling? Each session with a log change in the last hour shows its state, time since its last event, the running tool, cost in the last hour, flags for repeated commands (a bare `sleep` waits and does not count), failing tools, cost rate, context above the 200k budget and repeated compactions, and the pid of the harness process. The header lists running sessions and their states, then sessions ended without a process, then hidden finished sessions. Sessions started by `wf run` follow the session that launched them, indented, with their skill. Subagents still running follow their session, indented, with skill `agent`, their name, model, state, running tool and cost. A session whose logs show an open turn but whose process is gone is ended and shows `-` in the `running` column. An idle session without a process has finished and is hidden. `-a` evaluates the logs as they were at an earlier time, without processes and keeps the historical output.
+Which sessions are running now, what is each one doing, and which are stuck or spiralling? Each session with a log change in the last hour shows its state, time since its last event, the running tool, cost in the last hour, flags for repeated commands (a bare `sleep` waits and does not count), failing tools, cost rate, context above the 200k budget and repeated compactions, and the pid of the harness process. The header lists running sessions and their states, then sessions ended without a process, then hidden finished sessions. Sessions started by `wf run` follow the session that launched them, indented, with their skill. Subagents still running follow their session, indented, with skill `agent`, their name, model, state, running tool and cost. A session whose logs show an open turn but whose process is gone is ended and shows `-` in the `running` column. An idle session without a process has finished and is hidden. `-a` evaluates the logs as they were at an earlier time, without processes and keeps the historical output. `--json` prints the same sessions as one document for a launcher that acts on a session's state: each with its harness, id, skill, launching session, directory, state, pids, last event, quiet seconds, open turn start and running tool, and no title or prompt text.
 
 ```
 wf status
 wf status -a 2002-03-02T05:00 -w 30d
+wf status -a 2002-03-02T05:00 -w 30d --json
 ```
 
 ## uc-11 Stop a session

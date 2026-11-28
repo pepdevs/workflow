@@ -187,9 +187,10 @@ export function run(argv: string[], now = Date.now(), report?: (output: string) 
     return readUsage(now).then(recorded(now)).then((usage) => usageCommand(usage, flags, now, withValue ? weeklySpend(loadAll(undefined, now - 7 * DAY), usage) : null));
   }
   if (command === "status" && base !== null) {
-    const { words, flags } = parseFlags(args.slice(1));
+    const asJson = args.includes("--json");
+    const { words, flags } = parseFlags(args.slice(1).filter((a) => a !== "--json"));
     if (words.length || Object.keys(flags).some((f) => f !== "a" && f !== "w")) throw new Error(commandHelp(command));
-    return statusCommand(flags, base, now);
+    return statusCommand(flags, base, now, asJson);
   }
   if (command === "ls" && base !== null) {
     const { words, flags } = parseFlags(args.slice(1));
