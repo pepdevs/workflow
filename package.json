@@ -18,7 +18,7 @@
     "typescript": "^7.0.2"
   },
   "dependencies": {
-    "gpt-tokenizer": "^4.1.0"
+    "gpt-tokenizer": "^4.1.2"
   },
   "license": "MIT",
   "overrides": {
