@@ -3,7 +3,7 @@
 import { spawnSync } from "node:child_process";
 import { basename, resolve } from "node:path";
 import { REWORK_DAYS, repositoryEntries } from "../catalog.ts";
-import { categoryOf, isLockfile, type Category } from "./index.ts";
+import { categoryOf, isLockfile, skillFolders, type Category } from "./index.ts";
 import { includedName, repositoryOfRemote } from "./provenance.ts";
 
 export type Lines = Partial<Record<Category, number>>;
@@ -63,11 +63,12 @@ export function changesOf(clone: string, from: number, to: number, now: number):
     if (!base) continue;
     const commits = new Set((git(dir, ["rev-list", `${base}..${tip}`]) ?? "").split("\n").filter(Boolean));
     const files: { path: string; category: Category; added: number }[] = [];
+    const skills = skillFolders((git(dir, ["ls-tree", "-r", "-z", "--name-only", tip]) ?? "").split("\0"));
     for (const row of (git(dir, ["diff", "--numstat", "--no-renames", base, tip]) ?? "").split("\n").filter(Boolean)) {
       const [plus, , path] = row.split("\t") as [string, string, string];
       // Binary files print - for their counts.
       if (plus === "-" || plus === "0" || isLockfile(path)) continue;
-      files.push({ path, category: categoryOf(path, entry), added: Number(plus) });
+      files.push({ path, category: categoryOf(path, entry, skills), added: Number(plus) });
     }
     const added: Lines = {};
     for (const f of files) add(added, f.category, f.added);

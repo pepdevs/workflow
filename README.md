@@ -25,6 +25,12 @@ that wrote the work move to the bottom. The last line is the command that launch
 
 ![wf route implement: seven routes ranked, two limited](docs/images/route.svg)
 
+**How large is this repository?** `wf repo [directory] [commit]` counts the committed files, lines
+and tokens per category: code, test, test data, docs, instructions, data and config. Instructions
+are the text agents read as rules: the top-level `AGENTS.md`, `CLAUDE.md`, `SYSTEM.md`,
+`CONTEXT.md` and `POLICIES.md`, `docs/runbooks/`, skill folders, `.claude/` and `.agents/`. `--json`
+prints the categories and total as one document for another tool to keep.
+
 The images are real `wf` output over invented sessions. `npm run showcase` regenerates them.
 
 ## How it works

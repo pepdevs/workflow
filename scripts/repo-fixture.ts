@@ -29,6 +29,13 @@ try {
     "package.json": "{\"name\":\"fixture\"}\n",
     "package-lock.json": sharedLockfileContent,
     "assets/image.bin": Buffer.from([0, 1, 2, 255]),
+    "AGENTS.md": "# Agent rules\n\n1. Keep it small.\n",
+    "web/AGENTS.md": "# Web rules\n",
+    "docs/runbooks/security.md": "# Security checks\n",
+    "skills/review/SKILL.md": "---\nname: review\n---\n",
+    "skills/review/references/checks.md": "Check the names.\n",
+    "skills/review/logo.bin": Buffer.from([0, 255]),
+    ".claude/settings.json": "{\"permissions\":{}}\n",
   };
   for (const [name, content] of Object.entries(files)) {
     mkdirSync(join(root, dirname(name)), { recursive: true });

@@ -2,54 +2,72 @@ $ wf repo <repo> -d 2 -n 20
 Repository size
 
 Categories
-name       files  lines  tokens  markdown
----------  -----  -----  ------  --------
-code           6      3      20         0
-test           1      2      14         0
-test data      2      2       6        24
-docs           1      3      18        52
-data           2      2       8         0
-config         1      1       5         0
-total         13     13      71        76
+name          files  lines  tokens  markdown
+------------  -----  -----  ------  --------
+code              7      3      20         0
+test              1      2      14         0
+test data         2      2       6        24
+docs              2      4      22        64
+instructions      5      8      29        89
+data              2      2       8         0
+config            1      1       5         0
+total            20     22     104       177
 test lines / code lines: 66.7%
 
 Domains
 name          files  lines  tokens  markdown
 ------------  -----  -----  ------  --------
-.                 3      4      23        52
+.                 4      6      33        85
+.claude           1      1       5         0
 application       3      2      14         0
 assets            1      0       0         0
 data              1      1       5         0
+docs              1      1       4        18
 notes             1      1       3         0
+skills            3      4      10        38
 test-other        1      1       6         0
 verification      3      4      20        24
+web               1      1       4        12
 
 Folders (depth 2)
 name         files  lines  tokens  markdown
 -----------  -----  -----  ------  --------
-.               13     13      71        76
+.               20     22     104       177
+.claude/         1      1       5         0
 assets/          1      0       0         0
 data/            1      1       5         0
+docs/            1      1       4        18
+  runbooks/      1      1       4        18
 notes/           1      1       3         0
+skills/          3      4      10        38
+  review/        3      4      10        38
 src/             3      2      14         0
 test/            3      4      20        24
   fixtures/      1      1       4        24
   golden/        1      1       2         0
 test-other/      1      1       6         0
+web/             1      1       4        12
 
 Largest files by tokens
-name                    files  lines  tokens  markdown
-----------------------  -----  -----  ------  --------
-README.md                   1      3      18        52
-test/main.test.ts           1      2      14         0
-src/duplicate.txt           1      1       7         0
-src/main.ts                 1      1       7         0
-test-other/file.ts          1      1       6         0
-data/sample.json            1      1       5         0
-package.json                1      1       5         0
-test/fixtures/guide.md      1      1       4        24
-notes/plan.txt              1      1       3         0
-test/golden/result.txt      1      1       2         0
-assets/image.bin            1      0       0         0
-package-lock.json           1      0       0         0
-src/empty.ts                1      0       0         0
+name                                files  lines  tokens  markdown
+----------------------------------  -----  -----  ------  --------
+README.md                               1      3      18        52
+test/main.test.ts                       1      2      14         0
+AGENTS.md                               1      2      10        33
+src/duplicate.txt                       1      1       7         0
+src/main.ts                             1      1       7         0
+skills/review/SKILL.md                  1      3       6        21
+test-other/file.ts                      1      1       6         0
+.claude/settings.json                   1      1       5         0
+data/sample.json                        1      1       5         0
+package.json                            1      1       5         0
+docs/runbooks/security.md               1      1       4        18
+skills/review/references/checks.md      1      1       4        17
+test/fixtures/guide.md                  1      1       4        24
+web/AGENTS.md                           1      1       4        12
+notes/plan.txt                          1      1       3         0
+test/golden/result.txt                  1      1       2         0
+assets/image.bin                        1      0       0         0
+package-lock.json                       1      0       0         0
+skills/review/logo.bin                  1      0       0         0
+src/empty.ts                            1      0       0         0

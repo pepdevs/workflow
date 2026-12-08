@@ -11,7 +11,7 @@ const ONE_SESSION = [
 ];
 
 const HELP: Record<string, Help> = {
-  repo: { group: "Repository", args: "[directory] [commit]", line: "tracked size by category, folder and file", detail: ["wf repo [directory] [commit] [-d depth] [-n files]", "Reads the committed tree at HEAD unless a commit is given.", "-d depth  folder levels to show, 2 by default", "-n files  largest files to show, 10 by default"] },
+  repo: { group: "Repository", args: "[directory] [commit]", line: "tracked size by category, folder and file", detail: ["wf repo [directory] [commit] [-d depth] [-n files] [--json]", "Reads the committed tree at HEAD unless a commit is given.", "Instructions: top-level AGENTS, CLAUDE, SYSTEM, CONTEXT and POLICIES.md, docs/runbooks/,", "skill folders (a folder with a SKILL.md), and the text under .claude/ and .agents/.", "-d depth  folder levels to show, 2 by default", "-n files  largest files to show, 10 by default", "--json    files, lines and tokens per category and in total, as one JSON document"] },
   run: {
     group: "Launch and watch", args: "<harness> <model> -i <file>", line: "start a fresh headless session",
     detail: [

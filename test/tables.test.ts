@@ -1195,8 +1195,23 @@ test("categoryOf", () => {
     ["README.md", "docs"],
     ["data/sample.json", "data"],
     ["package.json", "config"],
+    ["AGENTS.md", "instructions"],
+    ["POLICIES.md", "instructions"],
+    ["web/AGENTS.md", "docs"],
+    ["docs/runbooks/security.md", "instructions"],
+    ["docs/guide.md", "docs"],
+    ["tools/lint/SKILL.md", "instructions"],
+    [".claude/settings.json", "instructions"],
+    [".agents/skills/review/agent.yaml", "instructions"],
+    ["test/fixtures/skills/review/SKILL.md", "test data"],
   ];
   for (const [path, expected] of rows) assert.equal(categoryOf(path), expected, path);
+  const skills = new Set(["skills/review"]);
+  assert.equal(categoryOf("skills/review/references/checks.md", undefined, skills), "instructions");
+  assert.equal(categoryOf("skills/review/scripts/run.ts", undefined, skills), "instructions");
+  assert.equal(categoryOf("skills/other/notes.md", undefined, skills), "docs");
+  assert.equal(categoryOf("skills/review/logo.png", undefined, skills, false), "code");
+  assert.equal(categoryOf(".claude/icon.png", undefined, undefined, false), "code");
   assert.equal(categoryOf("notes/plan.txt", { path: "", categories: { data: ["notes/**"] } }), "data");
   assert.equal(categoryOf("test/fixtures/guide.md", { path: "", categories: { code: ["test/**"], "test data": ["test/fixtures/**"] } }), "test data");
 });
