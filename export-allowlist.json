@@ -811,7 +811,7 @@
       "path": "test/fixtures/repo.bundle",
       "mode": "0644",
       "approvedBinary": "synthetic-git-bundle",
-      "binarySha256": "26048c96790ae2418d6e97372837d5573e02bc6ddea5dea1a81d25cfc61c8ecf"
+      "binarySha256": "bea871941da14dbd4a3a5e214846b1626666337377389ae967484c9bf481729f"
     },
     {
       "path": "test/fixtures/usage-readings.jsonl",
@@ -1043,6 +1043,10 @@
     },
     {
       "path": "test/golden/uc-23.txt",
+      "mode": "0644"
+    },
+    {
+      "path": "test/golden/uc-24.txt",
       "mode": "0644"
     },
     {

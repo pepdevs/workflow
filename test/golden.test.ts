@@ -139,18 +139,20 @@ test("uc-13 reserved plans allow explicit uc-12 launches", () => {
   }
 });
 
-test("uc-18 repository size", () => {
+test("uc-18 and uc-24 repository size", () => {
   const root = mkdtempSync("test/repo-golden-");
   const gitEnv = { ...process.env, GIT_DIR: undefined, GIT_WORK_TREE: undefined, GIT_INDEX_FILE: undefined, GIT_COMMON_DIR: undefined, GIT_PREFIX: undefined };
   try {
     const clone = spawnSync("git", ["clone", "-q", "test/fixtures/repo.bundle", root], { env: gitEnv, encoding: "utf8" });
     assert.equal(clone.status, 0, clone.stderr);
     assert.equal(spawnSync("git", ["remote", "set-url", "origin", "git@github.com:fixture/repo.git"], { cwd: root, env: gitEnv }).status, 0);
+    assert.equal(spawnSync("git", ["update-ref", "refs/remotes/origin/HEAD", "HEAD"], { cwd: root, env: gitEnv }).status, 0);
     const command = ["repo", root, "-d", "2", "-n", "20"];
     const output = `$ wf repo <repo> -d 2 -n 20\n${run(command)}\n`;
     assert.match(output, /test data\s+2\s+2\s+6\s+24/);
+    assert.match(output, /^instructions\s+5\s+/m);
+    assert.match(output, /^docs\s+2\s+/m);
     assert.match(output, /assets\s+1\s+0\s+0\s+0/);
-    assert.match(output, /^total\s+13\s+13\s+71\s+76$/m);
     assert.match(output, /^README\.md\s+1\s+3\s+18\s+52$/m);
     assert.match(output, /^package-lock\.json\s+1\s+0\s+0\s+0$/m);
     assert.match(output, /^src\/duplicate\.txt\s+1\s+1\s+[1-9]\d*\s+0$/m);
@@ -164,6 +166,16 @@ test("uc-18 repository size", () => {
     assert.match(String(run(["repo", `${root}/missing-clone`])), /directory does not exist/);
     if (update) writeFileSync("test/golden/uc-18.txt", output);
     assert.equal(output, readFileSync("test/golden/uc-18.txt", "utf8"));
+
+    const document = JSON.parse(String(run(["repo", root, "origin/HEAD", "--json"])));
+    assert.equal(document.directory, resolve(root));
+    const sum = (key: "files" | "lines" | "tokens") => Object.values(document.categories as Record<string, Record<string, number>>).reduce((n, c) => n + c[key], 0);
+    for (const key of ["files", "lines", "tokens"] as const) assert.equal(sum(key), document.total[key], key);
+    assert.throws(() => run(["repo", root, "missing-commit", "--json"]), /not a valid object name/i);
+    assert.throws(() => run(["repo", `${root}/missing-clone`, "--json"]), /directory does not exist/);
+    const json = `$ wf repo <repo> origin/HEAD --json\n${JSON.stringify({ ...document, directory: "<repo>" }, null, 2)}\n`;
+    if (update) writeFileSync("test/golden/uc-24.txt", json);
+    assert.equal(json, readFileSync("test/golden/uc-24.txt", "utf8"));
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -311,8 +323,8 @@ test("uc-1 and uc-9 recorded, estimated and missing repository sizes", () => {
       const listing = String(run(["ls", "codex", "-d", "2000-01-01..", "--size"]));
       return `${label}\n$ wf summary <session> --size\n${lines.join("\n")}\n$ wf ls codex --size\n${listing}`;
     }).join("\n\n").replaceAll(worktree, "<worktree>").replaceAll(sha, "<commit>") + "\n";
-    assert.match(output, /recorded[\s\S]*Code and docs\s+52 tokens\n[\s\S]*\s52\n/);
-    assert.match(output, /estimated[\s\S]*Code and docs\s+52 tokens est\.\n[\s\S]*\s52 est\.\n/);
+    assert.match(output, /recorded[\s\S]*Code and docs\s+85 tokens\n[\s\S]*\s85\n/);
+    assert.match(output, /estimated[\s\S]*Code and docs\s+85 tokens est\.\n[\s\S]*\s85 est\.\n/);
     assert.match(output, /missing object[\s\S]*Code and docs\s+unknown\n[\s\S]*\sunknown\n/);
     session.startGit = { commit: sha, at: Date.now() };
     assert.match(String(run(["summary", "codex", session.id, "--size", "--root", fixtureRoot])), /Code and docs\s+unknown/);
@@ -568,6 +580,7 @@ test("uc-11 stop a session that logged no prompt with fake units", () => {
 
 test("every golden file belongs to a use case", () => {
   expected.add("uc-18.txt");
+  expected.add("uc-24.txt");
   expected.add("uc-22.txt");
   expected.add("uc-9-size-cases.txt");
   expected.add("uc-20-repository-cases.txt");

@@ -1,0 +1,48 @@
+$ wf repo <repo> origin/HEAD --json
+{
+  "schema": 1,
+  "directory": "<repo>",
+  "commit": "71c9cd430ea398e8bdcf415cacfafb8a0f44a0ef",
+  "categories": {
+    "code": {
+      "files": 7,
+      "lines": 3,
+      "tokens": 20
+    },
+    "test": {
+      "files": 1,
+      "lines": 2,
+      "tokens": 14
+    },
+    "test data": {
+      "files": 2,
+      "lines": 2,
+      "tokens": 6
+    },
+    "docs": {
+      "files": 2,
+      "lines": 4,
+      "tokens": 22
+    },
+    "instructions": {
+      "files": 5,
+      "lines": 8,
+      "tokens": 29
+    },
+    "data": {
+      "files": 2,
+      "lines": 2,
+      "tokens": 8
+    },
+    "config": {
+      "files": 1,
+      "lines": 1,
+      "tokens": 5
+    }
+  },
+  "total": {
+    "files": 20,
+    "lines": 22,
+    "tokens": 104
+  }
+}

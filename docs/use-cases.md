@@ -15,8 +15,18 @@ Provider JSON bodies stop at 256 KiB; installed-harness login and rate-limit out
 
 How large is a committed repository by category, folder and file? The report counts tracked regular files, non-blank lines, `o200k` tokens and markdown characters. It shows test lines as a share of code lines. A directory reads HEAD. `-d` sets folder depth, and `-n` sets the number of largest files.
 
+Instructions are the text agents are instructed by: the top-level `AGENTS.md`, `CLAUDE.md`, `SYSTEM.md`, `CONTEXT.md` and `POLICIES.md`, everything under `docs/runbooks/`, every `SKILL.md` and every file of a folder that holds one, and everything under `.claude/` and `.agents/`. A binary file is never instructions, and a test or test data path stays in its category. Other markdown is docs.
+
 ```
 wf repo <repo> -d 2 -n 20
+```
+
+## uc-24 Repository size as JSON
+
+How large is a repository at a commit, in a form another tool can keep each hour? `wf repo --json` prints one JSON document: `schema`, `directory` (the repository's absolute root), `commit` (the full SHA read) and, per category and in `total`, `files`, `lines` and `tokens` as plain integers. Every category is present, zero when empty, and the categories sum to the total. `-d` and `-n` do not apply. A missing directory or commit exits non-zero with the error on stderr.
+
+```
+wf repo <repo> origin/HEAD --json
 ```
 
 ## uc-9 Find a session
