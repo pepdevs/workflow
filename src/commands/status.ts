@@ -235,15 +235,17 @@ export function statusCommand(flags: Record<string, string>, base: string | unde
   const at = flags.a === undefined ? now : parseAt(flags.a);
   const window = flags.w === undefined ? STATUS.window : parseMinutes(flags.w);
   const from = at - window * 60_000;
-  const short = shortIds(findSessions(base).map((f) => f.id));
+  const sessions = findSessions(base);
+  const short = shortIds(sessions.map((f) => f.id));
   // Processes exist only now and only for the default log locations.
   const live = flags.a === undefined && base === undefined ? runningSessions() : null;
   const rows: { found: Found; s: Session; st: Status; pids: number[] }[] = [];
   let finished = 0;
-  for (const found of findSessions(base).filter((f) => f.updatedAt >= from)) {
+  for (const found of sessions.filter((f) => f.updatedAt >= from)) {
     let s: Session;
     try {
-      s = ADAPTERS[found.harness].load(found.ref, found.roots);
+      // JSON names no cost or title, so the current state needs only the last turn.
+      s = ADAPTERS[found.harness].load(found.ref, found.roots, { lastTurn: asJson && flags.a === undefined });
     } catch {
       continue;
     }

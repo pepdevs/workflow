@@ -124,14 +124,44 @@ function readRecords(file: string, counts: boolean): Line[] {
   return out;
 }
 
+// The session_meta payload of each file, by its size and mtime: listings repeat within one command.
+const metaMemo = new Map<string, { size: number; mtimeMs: number; meta: any }>();
+
 function firstMeta(file: string): any {
-  // Read only the first line: files reach tens of megabytes.
+  const { size, mtimeMs } = statSync(file);
+  const memo = metaMemo.get(file);
+  if (memo && memo.size === size && memo.mtimeMs === mtimeMs) return memo.meta;
+  const meta = readFirstMeta(file);
+  metaMemo.set(file, { size, mtimeMs, meta });
+  return meta;
+}
+
+// The text of the model's base instructions is most of the first line, and no reader uses it.
+const BASE_INSTRUCTIONS = Buffer.from('"base_instructions":{"text":"');
+
+function parseMeta(buf: Buffer, end: number): any {
+  const at = buf.indexOf(BASE_INSTRUCTIONS);
+  const open = at + BASE_INSTRUCTIONS.length - 1;
+  const after = at < 0 || at >= end ? -1 : stringEnd(buf, open);
+  if (after < 0 || after > end) return JSON.parse(buf.toString("utf8", 0, end)).payload;
+  return JSON.parse(`${buf.toString("utf8", 0, open)}""${buf.toString("utf8", after, end)}`).payload;
+}
+
+// Read only the first line, in growing chunks: files reach tens of megabytes
+// and the first line about 23 kB.
+function readFirstMeta(file: string): any {
   const fd = openSync(file, "r");
   try {
-    const buf = Buffer.alloc(1 << 20);
-    const n = readSync(fd, buf, 0, buf.length, 0);
-    const first = buf.subarray(0, n).toString("utf8").split("\n", 1)[0];
-    return JSON.parse(first).payload;
+    let buf = Buffer.alloc(1 << 15);
+    let n = 0;
+    for (;;) {
+      const read = readSync(fd, buf, n, buf.length - n, n);
+      const end = buf.indexOf(10, n);
+      n += read;
+      if (end >= 0 && end < n) return parseMeta(buf, end);
+      if (read === 0 || n >= 1 << 20) return parseMeta(buf, n);
+      if (n === buf.length) buf = Buffer.concat([buf, Buffer.alloc(buf.length)]);
+    }
   } catch {
     return null;
   } finally {

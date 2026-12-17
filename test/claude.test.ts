@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { ADAPTERS } from "../src/harnesses/index.ts";
-import { run } from "../src/cli.ts";
+import { launchOf, run, sessionStatus } from "../src/cli.ts";
 
 test("Claude Code compaction summaries start notification turns", () => {
   const root = mkdtempSync("test/claude-compact-");
@@ -87,5 +87,66 @@ test("Claude Code web calls carry their query or URL and form chains", () => {
     assert.match(String(run(["web", "-d", "2002-02-14", "--root", root])), /claude\s+WebSearch\s+2\s+2\s+25%\s+25%\s+25%\s+50%\s+50%/);
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("Claude Code state from the last turn matches the whole log", () => {
+  const root = mkdtempSync("test/claude-last-turn-");
+  try {
+    const id = "00000000-0000-4000-8000-000000000004";
+    // Session records start with parentUuid, as Claude Code writes them.
+    const record = (type: string, uuid: string, at: string, message: object, extra: object = {}) =>
+      JSON.stringify({ parentUuid: null, isSidechain: false, type, message, uuid, timestamp: at, cwd: "/work/app", sessionId: id, ...extra });
+    const prompt = (uuid: string, at: string, content: string, extra: object = {}) => record("user", uuid, at, { role: "user", content }, extra);
+    const use = (uuid: string, at: string, tool: string, command: string, stop = "tool_use") =>
+      record("assistant", uuid, at, { model: "claude-opus-5", id: `m-${uuid}`, type: "message", role: "assistant", stop_reason: stop, usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: "tool_use", id: tool, name: "Bash", input: { command } }] });
+    const result = (uuid: string, at: string, tool: string) => record("user", uuid, at, { role: "user", content: [{ tool_use_id: tool, type: "tool_result", content: "ok" }] });
+    const reply = (uuid: string, at: string) =>
+      record("assistant", uuid, at, { model: "claude-opus-5", id: `m-${uuid}`, type: "message", role: "assistant", stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: "text", text: "Done." }] });
+    const lines = [
+      prompt("p1", "2002-02-14T10:00:00.000Z", "[wf run skill=implement parent=claude:00000000-0000-4000-8000-000000000009]\nBuild it."),
+      use("a1", "2002-02-14T10:00:01.000Z", "t-left-open", "npm run dev"),
+      // An API request copy names the open call with an answer; only session records count.
+      JSON.stringify({ type: "api-request-blob", sessionId: id, messages: [{ content: [{ type: "tool_use", id: "t-left-open" }] }, { content: [{ tool_use_id: "t-left-open", type: "tool_result" }] }] }),
+      prompt("p2", "2002-02-14T10:05:00.000Z", "Test it."),
+      // An answer written before its call leaves the call open.
+      result("r2", "2002-02-14T10:05:02.000Z", "t-early"),
+      use("a2", "2002-02-14T10:05:01.000Z", "t-early", "npm test"),
+      use("a3", "2002-02-14T10:05:03.000Z", "t-answered", "npm run lint"),
+      result("r3", "2002-02-14T10:05:04.000Z", "t-answered"),
+      reply("a4", "2002-02-14T10:05:05.000Z"),
+      // A queued prompt is written before a compaction summary that carries an older time.
+      prompt("p3", "2002-02-14T10:20:00.000Z", "Ship it."),
+      prompt("p4", "2002-02-14T10:10:00.000Z", "This session is being continued from a previous conversation.", { isCompactSummary: true }),
+      use("a5", "2002-02-14T10:20:01.000Z", "t-last", "git push"),
+    ];
+    mkdirSync(join(root, "project"));
+    const state = (at: number) => {
+      const whole = ADAPTERS.claude.load(id, [root]);
+      const window = ADAPTERS.claude.load(id, [root], { lastTurn: true });
+      const pick = (s: typeof whole) => ({ launch: launchOf(s), cwd: s.cwd, ...sessionStatus(s, at), lastHourUsd: 0, context: null, model: null, flags: [], flagKinds: [] });
+      assert.deepEqual(pick(window), pick(whole));
+      return pick(window);
+    };
+    // Each prefix of the log is a log as Claude Code wrote it so far.
+    for (let n = 1; n <= lines.length; n++) {
+      writeFileSync(join(root, "project", `${id}.jsonl`), lines.slice(0, n).join("\n") + "\n");
+      for (const minutes of [21, 60]) state(Date.parse("2002-02-14T10:00:00.000Z") + minutes * 60_000);
+    }
+    const last = state(Date.parse("2002-02-14T10:21:00.000Z"));
+    assert.deepEqual([last.launch?.skill, last.state, last.turnStartedAt, last.running], ["implement", "working", Date.parse("2002-02-14T10:20:00.000Z"), { name: "npm", startedAt: Date.parse("2002-02-14T10:00:01.000Z") }]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("Claude Code fixture state from the last turn matches the whole log", () => {
+  for (const { id, updatedAt } of ADAPTERS.claude.list(["test/fixtures/claude"])) {
+    const whole = ADAPTERS.claude.load(id, ["test/fixtures/claude"]);
+    const window = ADAPTERS.claude.load(id, ["test/fixtures/claude"], { lastTurn: true });
+    for (const at of [updatedAt, updatedAt + 3_600_000]) {
+      const pick = (s: typeof whole) => ({ launch: launchOf(s), cwd: s.cwd, ...sessionStatus(s, at), lastHourUsd: 0, context: null, model: null, flags: [], flagKinds: [] });
+      assert.deepEqual(pick(window), pick(whole));
+    }
   }
 });

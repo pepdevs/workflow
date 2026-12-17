@@ -1,5 +1,5 @@
 // Log files shared by every harness: the archive, file indexes and prompt markers.
-import { existsSync, lstatSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, relative } from "node:path";
 import { webAction } from "../../catalog.ts";
@@ -35,12 +35,12 @@ export function unionFiles(roots: string[], keep: (rel: string) => boolean): Map
   const out = new Map<string, string>();
   for (const root of roots) {
     if (!existsSync(root)) continue;
+    // Directory entries carry their type, as lstat would report it.
     const walk = (dir: string) => {
-      for (const name of readdirSync(dir)) {
-        const p = join(dir, name);
-        const s = lstatSync(p);
-        if (s.isDirectory()) walk(p);
-        else if (s.isFile()) {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const p = join(dir, entry.name);
+        if (entry.isDirectory()) walk(p);
+        else if (entry.isFile()) {
           const rel = relative(root, p);
           if (keep(rel) && !out.has(rel)) out.set(rel, p);
         }
@@ -175,7 +175,10 @@ export const UNKNOWN_SIZE: ResultSize = { resultChars: null, resultLines: null, 
 
 // What a loader reads beyond the session tree. Lines and words of each tool
 // result cost a pass over its text, so only `workflow files` asks for them.
-export type LoadOptions = { counts?: boolean };
+// `lastTurn` reads only what the session's current state needs, for `wf status --json`:
+// its first turn, the start of its last turn, its last model call on and the tool
+// calls still open. Claude Code honours it; the other harnesses read whole logs.
+export type LoadOptions = { counts?: boolean; lastTurn?: boolean };
 
 // The characters that \s matches.
 const isBlank = (c: number) => c === 32 || (c >= 9 && c <= 13) || (c >= 160 && /\s/.test(String.fromCharCode(c)));
