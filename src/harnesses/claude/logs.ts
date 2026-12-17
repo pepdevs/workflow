@@ -76,18 +76,161 @@ export function sessionFiles(idOrPath: string, roots: string[]): [string, string
 // Claude Code can append earlier records to a live session again with their uuids,
 // so a repeated uuid is read once.
 export function readRecords(file: string): any[] {
-  const seen = new Set<string>();
-  return readFileSync(file, "utf8")
+  return parseRecords(readFileSync(file, "utf8"), new Set());
+}
+
+function parseRecords(text: string, seen: Set<string>): any[] {
+  return text
     .split("\n")
     .filter(Boolean)
     .map((l) => JSON.parse(l))
     .filter((r) => typeof r.uuid !== "string" || (!seen.has(r.uuid) && seen.add(r.uuid)));
 }
 
+// A typed prompt starts a root turn: a timestamped user record with text content.
+const startsRootTurn = (r: any) =>
+  r.type === "user" && r.timestamp && typeof r.message?.content === "string" && !r.isMeta && !r.message.content.startsWith("<local-command");
+// A subagent's first timestamped user record starts its turn.
+const startsSubagentTurn = (r: any) => r.type === "user" && Boolean(r.timestamp);
+
+// Bytes that mark records without parsing them. A string inside a record escapes
+// its quotes, so these match only the record's own keys.
+const TURN_START = Buffer.from('"role":"user","content":"');
+const USER = Buffer.from('"type":"user","message":{"role":"user"');
+const USER_BLOCKS = Buffer.from('"type":"user","message":{"role":"user","content":[');
+const ASSISTANT = Buffer.from('"role":"assistant"');
+const TIMESTAMP = Buffer.from('"timestamp":"');
+const TOOL_USE = Buffer.from('{"type":"tool_use","id":"');
+const TOOL_USE_ID = Buffer.from('"tool_use_id":"');
+const ENVELOPE = Buffer.from('{"parentUuid":');
+// Record types and the message role sit in a record's first kilobytes.
+const HEAD_BYTES = 2048;
+
+const isEnvelope = (buf: Buffer, start: number) => buf.compare(ENVELOPE, 0, ENVELOPE.length, start, start + ENVELOPE.length) === 0;
+const holds = (buf: Buffer, start: number, end: number, needle: Buffer) => buf.subarray(start, Math.min(end, start + HEAD_BYTES)).indexOf(needle) >= 0;
+
+// A record's own timestamp follows its message, so it is the line's last.
+function lineAt(buf: Buffer, start: number, end: number): number | null {
+  const at = buf.lastIndexOf(TIMESTAMP, end - TIMESTAMP.length);
+  return at < start ? null : Date.parse(buf.toString("latin1", at + TIMESTAMP.length, buf.indexOf(34, at + TIMESTAMP.length)));
+}
+
+// Each line of `buf` from the end, until `visit` returns true.
+function eachLineBack(buf: Buffer, before: number, visit: (start: number, end: number) => boolean | void): void {
+  for (let end = before; end > 0; ) {
+    const start = buf.lastIndexOf(10, end - 1) + 1;
+    if (start < end && visit(start, end)) return;
+    end = start - 1;
+  }
+}
+
+// The lines in [from, to) of tool calls that no later user record there answers.
+// Session records start with parentUuid; API request copies, which repeat tool calls, do not.
+function openToolLines(buf: Buffer, from: number, to: number): [number, number][] {
+  const calls = new Map<string, [number, number]>();
+  const answers = new Map<string, number>();
+  const ids = (line: Buffer, needle: Buffer, each: (id: string) => void) => {
+    for (let at = line.indexOf(needle); at >= 0; at = line.indexOf(needle, at + 1)) {
+      each(line.toString("latin1", at + needle.length, line.indexOf(34, at + needle.length)));
+    }
+  };
+  for (let start = from; start < to; ) {
+    let end = buf.indexOf(10, start);
+    if (end < 0 || end > to) end = to;
+    const line = buf.subarray(start, end);
+    if (isEnvelope(buf, start)) {
+      // A call keeps its first line; an answer counts at its last.
+      if (holds(buf, start, end, USER_BLOCKS)) ids(line, TOOL_USE_ID, (id) => answers.set(id, start));
+      else if (holds(buf, start, end, ASSISTANT)) ids(line, TOOL_USE, (id) => calls.has(id) || calls.set(id, [start, end]));
+    }
+    start = end + 1;
+  }
+  // An answer written before its call leaves the call open, as the loader reads it.
+  const lines = [...calls].filter(([id, [start]]) => !(answers.get(id)! > start)).map(([, line]) => line);
+  return [...new Map(lines.map((l) => [l[0], l])).values()].sort((a, b) => a[0] - b[0]);
+}
+
+// Where the records of a log's last model call start: after the user record
+// before its last assistant record, then back to the first record older than any
+// after it, since Claude Code writes some records out of time order.
+function lastCallStart(buf: Buffer): number {
+  let seenAssistant = false;
+  let cut = 0;
+  eachLineBack(buf, buf.length, (start, end) => {
+    if (!isEnvelope(buf, start)) return;
+    if (!seenAssistant) seenAssistant = holds(buf, start, end, ASSISTANT);
+    else if (holds(buf, start, end, USER)) return (cut = end + 1), true;
+  });
+  if (cut === 0) return 0;
+  let oldest = Infinity;
+  eachLineBack(buf, buf.length, (start, end) => {
+    if (start < cut) return true;
+    oldest = Math.min(oldest, lineAt(buf, start, end) ?? Infinity);
+  });
+  eachLineBack(buf, cut - 1, (start, end) => {
+    if ((lineAt(buf, start, end) ?? Infinity) < oldest) return true;
+    cut = start;
+  });
+  return cut;
+}
+
+// The root log's last turn: where the scan back from the end met the first record
+// older than the latest turn start, and where the last turn start in the file ends.
+// Queued prompts and compaction summaries are written out of time order.
+function lastTurnRange(buf: Buffer): [number, number] | null {
+  let latest: number | null = null;
+  let lastEnd: number | null = null;
+  let from = 0;
+  eachLineBack(buf, buf.length, (start, end) => {
+    const record = buf.subarray(start, end).indexOf(TURN_START) >= 0 ? JSON.parse(buf.toString("utf8", start, end)) : null;
+    const turn = record && startsRootTurn(record) ? Date.parse(record.timestamp) : null;
+    const at = turn ?? lineAt(buf, start, end);
+    if (latest !== null && at !== null && at < latest) return (from = end + 1), true;
+    if (turn !== null) {
+      latest = Math.max(latest ?? turn, turn);
+      lastEnd ??= Math.min(end + 1, buf.length);
+    }
+  });
+  return lastEnd === null ? null : [from, lastEnd];
+}
+
+// The records a log's current state needs: those up to its first turn start, which
+// name the folder and the launch, the root's last turn start, and the records of its
+// last model call on. Between them only the calls of tools still open.
+function stateRecords(file: string, root: boolean): any[] {
+  const buf = readFileSync(file);
+  const turn = root ? lastTurnRange(buf) : [0, 0];
+  if (turn === null) return parseRecords(buf.toString("utf8"), new Set());
+  const startsTurn = root ? startsRootTurn : startsSubagentTurn;
+  let head = 0;
+  for (let found = false; head < buf.length && !found; ) {
+    let end = buf.indexOf(10, head);
+    if (end < 0) end = buf.length;
+    found = end > head && startsTurn(JSON.parse(buf.toString("utf8", head, end)));
+    head = end + 1;
+  }
+  // Ranges to parse, merged where they touch.
+  const ranges: [number, number][] = [];
+  for (const [from, to] of [[0, head], turn, [lastCallStart(buf), buf.length]].sort((a, b) => a[0] - b[0])) {
+    const prev = ranges.at(-1);
+    if (prev && from <= prev[1]) prev[1] = Math.max(prev[1], to);
+    else if (to > from) ranges.push([from, to]);
+  }
+  const seen = new Set<string>();
+  const records: any[] = [];
+  let done = 0;
+  for (const [from, to] of ranges) {
+    for (const [start, end] of openToolLines(buf, done, from)) records.push(...parseRecords(buf.toString("utf8", start, end), seen));
+    records.push(...parseRecords(buf.toString("utf8", from, to), seen));
+    done = to;
+  }
+  return records;
+}
+
 // Claude Code injects a slash-invoked skill's body as a meta message starting with this.
 const SKILL_BODY = "Base directory for this skill:";
 
-export function loadClaude(idOrPath: string, roots = claudeRoots(), { counts = false }: LoadOptions = {}): Session {
+export function loadClaude(idOrPath: string, roots = claudeRoots(), { counts = false, lastTurn = false }: LoadOptions = {}): Session {
   const files = new Map(sessionFiles(idOrPath, roots));
   const [rootRel] = files.keys();
   const sessionId = basename(rootRel, ".jsonl");
@@ -113,6 +256,8 @@ export function loadClaude(idOrPath: string, roots = claudeRoots(), { counts = f
     session.threads.filter((t) => t.spawnedByToolCallId).map((t) => [t.spawnedByToolCallId!, t.id]),
   );
 
+  const recordsOf = (file: string, isSubagent: boolean) => (lastTurn ? stateRecords(file, !isSubagent) : readRecords(file));
+
   for (const { file, threadId } of threadFiles) {
     const isSubagent = threadId !== sessionId;
     let turn: Turn | null = null;
@@ -123,7 +268,7 @@ export function loadClaude(idOrPath: string, roots = claudeRoots(), { counts = f
     const replyBlocks = new Map<string, Map<number, string>>();
     let lastModel: string | null = null;
 
-    for (const r of readRecords(file)) {
+    for (const r of recordsOf(file, isSubagent)) {
       const at = r.timestamp ? Date.parse(r.timestamp) : null;
       if (!isSubagent && !session.startGit && at !== null) {
         session.startGit = { ...(typeof r.gitBranch === "string" ? { branch: r.gitBranch } : {}), at };

@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env -S NODE_COMPILE_CACHE=${HOME}/.cache/node-compile-cache node
 // CLI over the unified session model: argument parsing and dispatch to src/commands/.
 // Usage: wf help, or node src/cli.ts help. `npm run setup` links `wf` to this file.
 import { ADAPTERS, isHarnessName } from "./harnesses/index.ts";

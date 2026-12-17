@@ -14,6 +14,7 @@ wf help
 
 `setup` links the checkout's executable into `~/.local/bin` and enables the checkout's pre-push
 check. Add that directory to `PATH`. The link follows this checkout, so keep it after installation.
+The executable keeps Node's compiled code in `~/.cache/node-compile-cache`, which halves its start-up.
 To choose a different writable bin directory:
 
 ```sh

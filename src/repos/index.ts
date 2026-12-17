@@ -1,9 +1,14 @@
 import { spawnSync } from "node:child_process";
 import { matchesGlob, resolve, basename, dirname } from "node:path";
 import { TextDecoder } from "node:util";
-import { encode } from "gpt-tokenizer/encoding/o200k_base";
+import { createRequire } from "node:module";
 import { repositoryEntries, type RepositoryEntry } from "../catalog.ts";
 import { table, thousands } from "../commands/format.ts";
+
+// The tokenizer's tables take most of the CLI's start-up, so only `wf repo` loads them.
+let tokenizer: typeof import("gpt-tokenizer/encoding/o200k_base") | null = null;
+const encode = (...args: Parameters<typeof import("gpt-tokenizer/encoding/o200k_base").encode>) =>
+  (tokenizer ??= createRequire(import.meta.url)("gpt-tokenizer/encoding/o200k_base")).encode(...args);
 
 export type Category = "code" | "test" | "test data" | "docs" | "instructions" | "data" | "config";
 export type Measures = { files: number; lines: number; tokens: number; markdown: number };
