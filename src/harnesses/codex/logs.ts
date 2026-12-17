@@ -409,6 +409,9 @@ export function loadCodex(idOrPath: string, roots = codexRoots(), { counts = fal
           session.quotaReadings.push({ threadId, at, provider: "openai", plan: p.rate_limits.plan_type ?? null, windowMinutes: w.window_minutes, usedPercent: w.used_percent, resetsAt: w.resets_at * 1000 });
         }
       }
+      if (threadId === session.id && l.type === "event_msg" && p.type === "token_count" && Number.isFinite(p.info?.model_context_window)) {
+        session.contextLimit = p.info.model_context_window;
+      }
       if (
         (l.type === "token_usage_record" && hasUsageRecords) ||
         (!hasUsageRecords && l.type === "event_msg" && p.type === "token_count" && p.info)

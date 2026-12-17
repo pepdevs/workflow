@@ -194,6 +194,10 @@
       "mode": "0644"
     },
     {
+      "path": "src/commands/detail.ts",
+      "mode": "0644"
+    },
+    {
       "path": "src/commands/export.ts",
       "mode": "0644"
     },
@@ -451,6 +455,26 @@
     },
     {
       "path": "test/archive/launches/claude/d87437e1-d40c-4c63-aa05-9f9c3b05b112.json",
+      "mode": "0644"
+    },
+    {
+      "path": "test/invented/claude/project/0d3e7a11-5b2c-4c9e-9f00-2a6b1c4d8e01.jsonl",
+      "mode": "0644"
+    },
+    {
+      "path": "test/invented/claude/project/0d3e7a11-5b2c-4c9e-9f00-2a6b1c4d8e01/subagents/agent-a1b2c3d4e5f600001.jsonl",
+      "mode": "0644"
+    },
+    {
+      "path": "test/invented/claude/project/0d3e7a11-5b2c-4c9e-9f00-2a6b1c4d8e01/subagents/agent-a1b2c3d4e5f600001.meta.json",
+      "mode": "0644"
+    },
+    {
+      "path": "test/invented/claude/project/0d3e7a11-5b2c-4c9e-9f00-2a6b1c4d8e01/subagents/agent-a1b2c3d4e5f600002.jsonl",
+      "mode": "0644"
+    },
+    {
+      "path": "test/invented/claude/project/0d3e7a11-5b2c-4c9e-9f00-2a6b1c4d8e01/subagents/agent-a1b2c3d4e5f600002.meta.json",
       "mode": "0644"
     },
     {
@@ -1047,6 +1071,14 @@
     },
     {
       "path": "test/golden/uc-24.txt",
+      "mode": "0644"
+    },
+    {
+      "path": "test/golden/uc-25-invented.txt",
+      "mode": "0644"
+    },
+    {
+      "path": "test/golden/uc-25.txt",
       "mode": "0644"
     },
     {

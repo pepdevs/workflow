@@ -154,6 +154,7 @@ function loadThread(idOrPath: string, roots: string[], { counts = false }: LoadO
   // agent_name is the agent profile, such as grok-build-plan, which every session shares.
   session.title = summary.generated_title ?? summary.session_summary ?? null;
   session.harnessVersion = null;
+  if (Number.isFinite(signals.contextWindowTokens)) session.contextLimit = signals.contextWindowTokens;
   session.threads.push({ id, parentId: null, name: null, agentType: null, spawnedByToolCallId: null });
 
   const starts = events.filter((e) => e.type === "turn_started");

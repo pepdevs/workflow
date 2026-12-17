@@ -1,0 +1,203 @@
+$ wf detail -d 2002-03-05 --root test/invented
+{
+  "schema": 1,
+  "range": {
+    "from": "2002-03-05T00:00:00.000Z",
+    "to": "2002-03-06T00:00:00.000Z"
+  },
+  "sessions": [
+    {
+      "session": "claude:0d3e7a11-5b2c-4c9e-9f00-2a6b1c4d8e01",
+      "harness": "claude",
+      "startedAt": "2002-03-05T10:00:00.000Z",
+      "effort": "high",
+      "contextLimit": null,
+      "turns": [
+        {
+          "index": 1,
+          "id": "00000000-0000-4000-8000-000000000001",
+          "trigger": "prompt",
+          "startedAt": "2002-03-05T10:00:00.000Z",
+          "endedAt": "2002-03-05T10:02:11.000Z",
+          "outcome": "completed",
+          "costUsd": 0.323,
+          "unpricedCalls": 0
+        },
+        {
+          "index": 2,
+          "id": "00000000-0000-4000-8000-000000000011",
+          "trigger": "prompt",
+          "startedAt": "2002-03-05T10:30:00.000Z",
+          "endedAt": "2002-03-05T10:30:16.000Z",
+          "outcome": "completed",
+          "costUsd": 0.3615,
+          "unpricedCalls": 0
+        },
+        {
+          "index": 3,
+          "id": "00000000-0000-4000-8000-000000000016",
+          "trigger": "command",
+          "startedAt": "2002-03-05T10:31:00.000Z",
+          "endedAt": "2002-03-05T10:31:00.000Z",
+          "outcome": "unknown",
+          "costUsd": 0.1304,
+          "unpricedCalls": 0
+        },
+        {
+          "index": 4,
+          "id": "00000000-0000-4000-8000-000000000018",
+          "trigger": "notification",
+          "startedAt": "2002-03-05T10:31:40.000Z",
+          "endedAt": "2002-03-05T10:31:40.000Z",
+          "outcome": "unknown",
+          "costUsd": 0,
+          "unpricedCalls": 0
+        },
+        {
+          "index": 5,
+          "id": "00000000-0000-4000-8000-000000000019",
+          "trigger": "prompt",
+          "startedAt": "2002-03-05T10:40:00.000Z",
+          "endedAt": "2002-03-05T10:40:07.000Z",
+          "outcome": "completed",
+          "costUsd": 0.0463,
+          "unpricedCalls": 0
+        }
+      ],
+      "subagents": [
+        {
+          "id": "a1b2c3d4e5f600001",
+          "type": "Explore",
+          "model": "claude-haiku-4-5-20251001",
+          "startedAt": "2002-03-05T10:00:21.000Z",
+          "endedAt": "2002-03-05T10:01:30.000Z",
+          "costUsd": 0.0265,
+          "unpricedCalls": 0,
+          "turn": 1
+        },
+        {
+          "id": "a1b2c3d4e5f600002",
+          "type": "general-purpose",
+          "model": "claude-opus-5",
+          "startedAt": "2002-03-05T10:00:21.000Z",
+          "endedAt": "2002-03-05T10:02:00.000Z",
+          "costUsd": 0.0698,
+          "unpricedCalls": 0,
+          "turn": 1
+        }
+      ],
+      "tools": [
+        {
+          "startedAt": "2002-03-05T10:00:05.000Z",
+          "durationMs": 1000,
+          "category": "file_read",
+          "name": "Read",
+          "failed": false,
+          "thread": "main",
+          "turn": 1
+        },
+        {
+          "startedAt": "2002-03-05T10:00:10.000Z",
+          "durationMs": 4000,
+          "category": "shell",
+          "name": "Bash",
+          "failed": true,
+          "thread": "main",
+          "turn": 1
+        },
+        {
+          "startedAt": "2002-03-05T10:00:20.000Z",
+          "durationMs": 71000,
+          "category": "agent",
+          "name": "Agent",
+          "failed": false,
+          "thread": "main",
+          "turn": 1
+        },
+        {
+          "startedAt": "2002-03-05T10:00:20.000Z",
+          "durationMs": 101000,
+          "category": "agent",
+          "name": "Agent",
+          "failed": false,
+          "thread": "main",
+          "turn": 1
+        },
+        {
+          "startedAt": "2002-03-05T10:00:25.000Z",
+          "durationMs": 1000,
+          "category": "search",
+          "name": "Grep",
+          "failed": false,
+          "thread": "a1b2c3d4e5f600001",
+          "turn": 1
+        },
+        {
+          "startedAt": "2002-03-05T10:00:30.000Z",
+          "durationMs": 1000,
+          "category": "shell",
+          "name": "Bash",
+          "failed": false,
+          "thread": "a1b2c3d4e5f600002",
+          "turn": 1
+        },
+        {
+          "startedAt": "2002-03-05T10:00:40.000Z",
+          "durationMs": 1000,
+          "category": "file_read",
+          "name": "Read",
+          "failed": false,
+          "thread": "a1b2c3d4e5f600001",
+          "turn": 1
+        },
+        {
+          "startedAt": "2002-03-05T10:30:08.000Z",
+          "durationMs": 1000,
+          "category": "file_write",
+          "name": "Edit",
+          "failed": false,
+          "thread": "main",
+          "turn": 2
+        }
+      ],
+      "context": [
+        {
+          "at": "2002-03-05T10:00:05.000Z",
+          "tokens": 20003
+        },
+        {
+          "at": "2002-03-05T10:00:10.000Z",
+          "tokens": 20902
+        },
+        {
+          "at": "2002-03-05T10:00:20.000Z",
+          "tokens": 22002
+        },
+        {
+          "at": "2002-03-05T10:02:10.000Z",
+          "tokens": 24502
+        },
+        {
+          "at": "2002-03-05T10:30:08.000Z",
+          "tokens": 54003
+        },
+        {
+          "at": "2002-03-05T10:30:15.000Z",
+          "tokens": 54702
+        },
+        {
+          "at": "2002-03-05T10:40:06.000Z",
+          "tokens": 8203
+        }
+      ],
+      "compactions": [
+        {
+          "at": "2002-03-05T10:31:40.000Z",
+          "trigger": "manual",
+          "before": 54822,
+          "after": 4120
+        }
+      ]
+    }
+  ]
+}
