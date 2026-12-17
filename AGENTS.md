@@ -5,7 +5,7 @@ Workflow reads local agent logs, derives a session model, and launches, lists, a
 
 1. Read harness logs, processes, commands, and credentials only in `src/harnesses/`, one folder per harness, so each format change has one owner. `test/guards.test.ts` enforces this.
 2. Derive results from logs and the archive on each run, so adapter fixes correct existing data. Revisit when `npm run check:real` read time exceeds 60 seconds.
-3. Ask before adding a server, network upload, database, or cache; local reading keeps operational state on one machine. Provider and GitHub reads belong in `src/providers/`, enforced by guards. Revisit when another remote source is needed.
+3. Ask before adding a server, network upload, database, or cache; local reading keeps operational state on one machine. Node's compile cache is exempt: it holds compiled code keyed by source and Node version, never state. Provider and GitHub reads belong in `src/providers/`, enforced by guards. Revisit when another remote source is needed.
 4. Keep the session tree as the model's core, with optional plans, issues, and launches, so other workflows need no schema replacement.
 5. In tests, import only `src/harnesses/index.ts`, `src/catalog.ts`, `src/cli.ts`, and `src/check.ts`, so internal code can move. `test/guards.test.ts` enforces this.
 6. Start behavior as a use case in `docs/use-cases.md`, regenerate its golden output, and add pure-function cases to the shared table, so tests prove operator questions.
