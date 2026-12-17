@@ -1,15 +1,17 @@
 {
-  "source": "Provider pricing pages on 2026-09-25 (Claude Sonnet 5.5 on 2026-09-29, gpt-6.1-sol on 2026-09-30): platform.claude.com/docs/en/about-claude/pricing, developers.openai.com/api/docs/pricing, docs.x.ai/developers/pricing, docs.z.ai/guides/overview/pricing",
+  "source": "Provider pricing pages on 2026-09-25 (Claude Sonnet 5.5 on 2026-09-29, gpt-6.1-sol on 2026-09-30, Claude Fable 5.2 and Claude Haiku 5.5 on 2026-12-17): platform.claude.com/docs/en/about-claude/pricing, developers.openai.com/api/docs/pricing, docs.x.ai/developers/pricing, docs.z.ai/guides/overview/pricing",
   "unit": "USD per million tokens, standard tier. Batch, flex and fast mode are not priced. A long rate applies to the whole call once its prompt (input, cache read and cache write) reaches long.from tokens.",
   "providerAliases": { "openai-codex": "openai", "zai-coding-plan": "zai" },
   "openRouterVendors": { "x-ai": "xai", "z-ai": "zai", "openai": "openai", "anthropic": "anthropic" },
   "models": {
+    "anthropic/claude-fable-5-2": { "input": 8, "cacheRead": 0.2, "cacheWrite": 10, "output": 40 },
     "anthropic/claude-fable-5-1": { "input": 10, "cacheRead": 0.25, "cacheWrite": 12.5, "output": 50 },
     "anthropic/claude-fable-5": { "input": 10, "cacheRead": 1, "cacheWrite": 12.5, "output": 50 },
     "anthropic/claude-opus-5-5": { "input": 4, "cacheRead": 0.2, "cacheWrite": 5, "output": 20 },
     "anthropic/claude-opus-5": { "input": 5, "cacheRead": 0.5, "cacheWrite": 6.25, "output": 25 },
     "anthropic/claude-sonnet-5-5": { "input": 2, "cacheRead": 0.2, "cacheWrite": 2.5, "output": 10 },
     "anthropic/claude-sonnet-5": { "input": 2, "cacheRead": 0.2, "cacheWrite": 2.5, "output": 10 },
+    "anthropic/claude-haiku-5-5": { "input": 0.1, "cacheRead": 0.01, "cacheWrite": 0.125, "output": 0.5, "long": { "from": 100001, "input": 0.5, "cacheRead": 0.05, "cacheWrite": 0.625, "output": 2.5 } },
     "anthropic/claude-haiku-4-5": { "input": 1, "cacheRead": 0.1, "cacheWrite": 1.25, "output": 5 },
     "openai/gpt-6-astra": { "input": 10, "cacheRead": 1, "cacheWrite": 12.5, "output": 50, "long": { "from": 272001, "input": 20, "cacheRead": 2, "cacheWrite": 25, "output": 75 } },
     "openai/gpt-6.1-sol": { "input": 2, "cacheRead": 0.1, "cacheWrite": 2.5, "output": 10, "long": { "from": 272001, "input": 4, "cacheRead": 0.2, "cacheWrite": 5, "output": 15 } },
