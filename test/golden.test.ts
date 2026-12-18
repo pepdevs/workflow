@@ -1,7 +1,3 @@
-// Runs the commands of each use case in docs/use-cases.md on the fixtures and
-// compares the output with test/golden/<use case>-<harness>.txt, or
-// test/golden/<use case>.txt for a command over every session.
-// WORKFLOW_GOLDEN_UPDATE=1 rewrites the files.
 import assert from "node:assert/strict";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
@@ -14,7 +10,6 @@ import { join, resolve } from "node:path";
 
 const update = process.env.WORKFLOW_GOLDEN_UPDATE === "1";
 
-// Use case id and the `workflow ...` command lines under its heading.
 const useCases = readFileSync("docs/use-cases.md", "utf8")
   .split(/^## /m)
   .slice(1)
@@ -34,7 +29,6 @@ test("every CLI command has its own help", () => {
 });
 
 const expected = new Set<string>();
-// `stop` signals live processes, so it has no golden file.
 for (const useCase of useCases) {
   const perSession = useCase.commands.filter((c) => c.includes("<session>") && c[0] !== "stop");
   if (perSession.length === 0) continue;
@@ -57,7 +51,6 @@ for (const useCase of useCases) {
   }
 }
 
-// Provider reads are replaced by synthetic readings for uc-14's text tables.
 expected.add("uc-14.txt");
 test("uc-14 plan usage tables", () => {
   const now = Date.UTC(2026, 8, 27);
@@ -85,8 +78,6 @@ test("uc-14 plan usage tables", () => {
   assert.equal(output, readFileSync("test/golden/uc-14.txt", "utf8"));
 });
 
-// Commands over every session read all fixtures. `archive` writes, `run`
-// launches a model, `usage` reads providers, and `repo` and `changes` read a clone.
 for (const useCase of useCases) {
   const allSessions = useCase.commands.filter((c) => !c.includes("<session>") && !["archive", "run", "usage", "repo", "changes"].includes(c[0]));
   if (allSessions.length === 0) continue;
@@ -197,7 +188,6 @@ test("uc-22 merged changes and the lines still theirs", () => {
     write("src/a.ts", ["export const a = 1;", "export const b = 2;"]);
     git("2020-01-01T00:00:00Z", "add", ".");
     git("2020-01-01T00:00:00Z", "commit", "-qm", "Start");
-    // A pull request branch adds code, a test and a lock file, and edits one line.
     git("2020-01-02T00:00:00Z", "checkout", "-q", "-b", "feat/one");
     write("src/b.ts", ["export const c = 3;", "export const d = 4;", "export const e = 5;", "export const f = 6;"]);
     write("test/b.test.ts", ["const c = 3;", "console.log(c);"]);
@@ -207,12 +197,10 @@ test("uc-22 merged changes and the lines still theirs", () => {
     git("2020-01-02T00:00:00Z", "commit", "-qm", "Add b");
     git("2020-01-03T00:00:00Z", "checkout", "-q", "main");
     git("2020-01-03T00:00:00Z", "merge", "-q", "--no-ff", "feat/one", "-m", "Merge pull request #1 from fixture/feat/one");
-    // Two of its lines are rewritten within the rework window, and one after it.
     write("src/b.ts", ["export const c = 30;", "export const d = 40;", "export const e = 5;", "export const f = 6;"]);
     git("2020-01-05T00:00:00Z", "commit", "-qam", "Rework b");
     write("src/b.ts", ["export const c = 30;", "export const d = 40;", "export const e = 50;", "export const f = 6;"]);
     git("2020-01-19T00:00:00Z", "commit", "-qam", "Late change");
-    // A local branch merged five days before now is still pending.
     git("2020-01-20T00:00:00Z", "checkout", "-q", "-b", "fix/two");
     write("docs/two.md", ["# Two", "", "Notes."]);
     git("2020-01-20T00:00:00Z", "add", ".");
@@ -227,7 +215,6 @@ test("uc-22 merged changes and the lines still theirs", () => {
     assert.deepEqual(doc.changes[0].surviving, { code: 3, test: 2 });
     assert.equal(doc.changes[1].surviving, null);
     assert.throws(() => run(["changes", join(root, "missing")], now), /no such directory/);
-    // A catalog entry that includes the repository names its changes.
     repositoryEntries["fixture/whole"] = { path: join(root, "elsewhere"), includes: ["repo"] };
     try {
       assert.deepEqual(JSON.parse(String(run(["changes", "-d", "2020-01-01..", root], now))).changes.map((c: { repository: string }) => c.repository), ["whole", "whole"]);
@@ -537,7 +524,6 @@ test("uc-12 Remote Control start with a fake unit", () => {
   }
 });
 
-// A Remote Control session that never logged its prompt has only its unit.
 expected.add("uc-11-unlogged.txt");
 test("uc-11 stop a session that logged no prompt with fake units", () => {
   const original = { ...UNITS };
@@ -591,8 +577,6 @@ test("every golden file belongs to a use case", () => {
   else assert.deepEqual(stale, []);
 });
 
-// uc-25 on an invented Claude Code session: two subagents, a failed tool call, a
-// manual compaction and its summary turn.
 test("uc-25 subagents, a failed call and a compaction", () => {
   const args = ["detail", "-d", "2002-03-05", "--root", "test/invented"];
   const output = String(run(args));
@@ -601,11 +585,9 @@ test("uc-25 subagents, a failed call and a compaction", () => {
   assert.deepEqual(s.tools.filter((t: { failed: boolean }) => t.failed).map((t: { name: string; thread: string }) => [t.name, t.thread]), [["Bash", "main"]]);
   assert.deepEqual(s.compactions.map((c: { before: number; after: number }) => [c.before, c.after]), [[54822, 4120]]);
   assert.equal(new Set(s.tools.map((t: { thread: string }) => t.thread)).size, 3);
-  // Each prompt of wf prompts joins a turn by id.
   const [p] = JSON.parse(String(run(["prompts", ...args.slice(1)]))).sessions;
   const turns = new Map(s.turns.map((t: { id: string; index: number; trigger: string }) => [t.id, t]));
   assert.ok(p.prompts.length > 0 && p.prompts.every((x: { turn: string }) => (turns.get(x.turn) as { trigger: string } | undefined)?.trigger === "prompt"));
-  // No prompt text, tool input or path.
   assert.doesNotMatch(output, /<text>|\/fixture|npm test|compact<\/command/);
   const golden = `$ wf ${args.join(" ")}\n${output}\n`;
   if (update) writeFileSync("test/golden/uc-25-invented.txt", golden);
@@ -635,8 +617,6 @@ test("uc-1 Claude job prefixes", () => {
   }
 });
 
-// Each path to uc-20's repository field, with a removed worktree read before and
-// after its directory goes, and a placeholder model name.
 test("uc-20 repository and model cases", () => {
   const root = mkdtempSync(join(tmpdir(), "workflow-export-cases-"));
   const clone = join(root, "clone");
@@ -676,7 +656,6 @@ test("uc-20 repository and model cases", () => {
       session.startGit = { ...(logged ? { repository: logged } : {}), at: Date.now() };
       return exported()[0].repository;
     };
-    // The catalog's other clone held the name "repo" until the given time.
     const renamed = (until: string) => {
       repositoryEntries["fixture/former"] = { path: other, formerly: [{ name: "repo", until }] };
       try {
@@ -686,7 +665,6 @@ test("uc-20 repository and model cases", () => {
       }
     };
 
-    // The catalog's other clone takes in the sessions of "repo".
     const included = () => {
       repositoryEntries["fixture/whole"] = { path: other, includes: ["repo"] };
       try {
@@ -735,11 +713,6 @@ test("uc-20 repository and model cases", () => {
   }
 });
 
-// uc-21 on invented sessions: a session active on a later day than its start, a
-// session without prompts, a launch task, a spawned subagent a later turn resumes,
-// a Grok Build turn without usage, a Copilot aggregate outside its turns, unpriced
-// calls inside and outside the prompts, a placeholder model and two prompts sharing
-// a start time.
 test("uc-21 prompt cases", () => {
   type Session = ReturnType<(typeof ADAPTERS)["pi"]["load"]>;
   type Call = Session["modelCalls"][number];
@@ -765,7 +738,6 @@ test("uc-21 prompt cases", () => {
   const header = "[wf run skill=implement parent=claude:orch]";
   const sessions: Session[] = [
     session("claude-code", "orch", { turns: [turn("o1", "t", "prompt", "12T09:00:00", "plan the work")], modelCalls: [call("o", "t", "o1", "12T09:00:10")] }),
-    // Started on the 13th, prompted again on the 14th. Prompt l3 resumes the subagent l1 spawned.
     session("pi", "long", {
       threads: [thread("t", null), thread("sub", "t", "x")],
       turns: [
@@ -809,21 +781,18 @@ test("uc-21 prompt cases", () => {
     assert.equal(long.skill, "implement");
     assert.deepEqual(long.prompts.map((p) => [p.turn, p.launch, p.model, p.unpricedCalls]), [["l1", true, "claude-opus-5", 0], ["l3", false, null, 1]]);
     const [l1, l3] = long.prompts.map((p) => p.costUsd!);
-    // l1 covers its call and the subagent's first call. l3 covers the resumed subagent's call, and its own call is unpriced.
     assert.ok(l1 > 0 && l3 > 0 && Math.abs(l1 - l3 * 2) < 0.001, `${l1} ${l3}`);
     assert.ok(l1 + l3 < long.costUsd, "the command turn belongs to no prompt");
     assert.equal(long.unpricedCalls, 1);
 
     assert.deepEqual([day[1].prompts, day[1].costUsd, day[1].unpricedCalls], [[], 0, 1]);
     assert.deepEqual(day[2].prompts.map((p) => [p.costUsd, p.unpricedCalls]), [[null, 0]]);
-    // Copilot logs usage as one aggregate at shutdown, outside the turn.
     assert.deepEqual(day[3].prompts.map((p) => p.costUsd), [null]);
     assert.ok(day[3].costUsd > 0);
     const [w1, w2] = day[4].prompts;
     assert.deepEqual([w1.turn, w2.turn, w1.at === w2.at], ["w1", "w2", true]);
     assert.ok(Math.abs(w2.costUsd! - w1.costUsd! * 2) < 0.001, `${w1.costUsd} ${w2.costUsd}`);
 
-    // Every session wf export counts on a day prints for that day.
     const exported = JSON.parse(String(run(["export", "-d", "2026-10-12..2026-10-15"], at("16T00:00:00")))).rows as { day: string; harness: string; repository: string | null; sessions: number }[];
     const all = prompts("2026-10-12..2026-10-15");
     const key = (r: { day: string; harness: string; repository: string | null }) => `${r.day} ${r.harness} ${r.repository}`;

@@ -54,7 +54,7 @@ export function cutGrokFixture(idOrPath: string, outDir: string, roots = grokRoo
         });
         writeFileSync(join(folder, name), lines.join("\n") + "\n");
       } else {
-        try { writeFileSync(join(folder, name), JSON.stringify(redact(JSON.parse(text))) + "\n"); } catch { /* A live file may be incomplete. */ }
+        try { writeFileSync(join(folder, name), JSON.stringify(redact(JSON.parse(text))) + "\n"); } catch { }
       }
     }
     for (const child of grokSpawns(files)) {
@@ -64,7 +64,6 @@ export function cutGrokFixture(idOrPath: string, outDir: string, roots = grokRoo
   cut(idOrPath);
 }
 
-// Keep only the structural child ID from a spawn result's free text.
 function redactRecord(record: any, name: string, launchResult?: { prompt: string; reply: string }): any {
   const child = spawnedId(record.params?.update?.rawOutput?.text);
   const safe = redact(record);

@@ -1,8 +1,3 @@
-// OpenCode database: ~/.local/share/opencode/opencode.db (SQLite), opened
-// read-only. A child session (subagent) names its parent in parent_id.
-// Schema 1 keeps sessions in `session`, `message` and `part`. OpenCode 2.2
-// starts schema 2 in `session_v2` and `session_message`, where a reply holds
-// its text and tool calls in `content`; the upgrade does not copy schema 1 rows.
 import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -15,7 +10,6 @@ export const DB_NAME = "opencode.db";
 export const OPENCODE_LIVE = join(homedir(), ".local", "share", "opencode", DB_NAME);
 export const openCodeRoots = () => [OPENCODE_LIVE];
 
-// A root is the database file or a directory holding opencode.db.
 export function databases(roots: string[]): string[] {
   return roots
     .map((r) => (existsSync(r) && statSync(r).isDirectory() ? join(r, DB_NAME) : r))
@@ -34,7 +28,6 @@ export function withDatabase<T>(file: string, use: (db: DatabaseSync) => T): T {
 export type Schema = 1 | 2;
 export const SESSION_TABLE = { 1: "session", 2: "session_v2" } as const;
 
-// The schemas whose session table the database holds, newest first.
 export function schemasOf(db: DatabaseSync): Schema[] {
   const tables = new Set((db.prepare("select name from sqlite_master where type = 'table'").all() as { name: string }[]).map((t) => t.name));
   return ([2, 1] as const).filter((s) => tables.has(SESSION_TABLE[s]));
@@ -42,8 +35,6 @@ export function schemasOf(db: DatabaseSync): Schema[] {
 
 const warned = new Set<string>();
 
-// A database without a known session table is skipped with one warning, so
-// a new OpenCode schema cannot stop the other harnesses from being read.
 export function knownSchemas(file: string, db: DatabaseSync): Schema[] {
   const schemas = schemasOf(db);
   if (!schemas.length && !warned.has(file)) {
@@ -72,7 +63,6 @@ export function databaseOf(sessionId: string, roots: string[]): { file: string; 
   throw new Error(`no OpenCode session ${sessionId}`);
 }
 
-// The root session row and every descendant, breadth first.
 export function sessionRows(db: DatabaseSync, sessionId: string, schema: Schema): any[] {
   const table = SESSION_TABLE[schema];
   const rows: any[] = [db.prepare(`select * from ${table} where id = ?`).get(sessionId)];
@@ -153,7 +143,6 @@ function loadSchema1(db: DatabaseSync, sessionId: string, counts: boolean): Sess
         effort: m.variant ?? null,
         startedAt: m.time.created,
         startInferred: false,
-        // The message stays open while its tools run; generation ends when the first tool starts.
         endedAt: Math.min(
           m.time.completed ?? m.time.created,
           ...mParts.filter((p) => p.type === "tool" && p.state?.time?.start).map((p) => p.state.time.start),
@@ -172,7 +161,6 @@ function loadSchema1(db: DatabaseSync, sessionId: string, counts: boolean): Sess
       });
       if (turn) {
         turn.endedAt = m.time.completed ?? turn.endedAt;
-        // A reply that asks for tools leaves the turn open until a later reply ends it.
         turn.outcome = m.error ? (m.error.name === "MessageAbortedError" ? "interrupted" : "error") : m.finish === "tool-calls" ? "unknown" : "completed";
       }
       if (m.error) {
@@ -218,9 +206,6 @@ function loadSchema1(db: DatabaseSync, sessionId: string, counts: boolean): Sess
   return session;
 }
 
-// Schema 2: `session_message` rows in `seq` order, typed user, assistant or
-// idle. A user row holds `text`; an assistant row holds `model`, `tokens`,
-// `cost`, `finish` and `content`, whose tool items carry `state` and `time`.
 function loadSchema2(db: DatabaseSync, sessionId: string, counts: boolean): Session {
   const threadRows = sessionRows(db, sessionId, 2);
   const root = threadRows[0];
@@ -272,7 +257,6 @@ function loadSchema2(db: DatabaseSync, sessionId: string, counts: boolean): Sess
         effort: m.model?.variant ?? null,
         startedAt: m.time.created,
         startInferred: false,
-        // Generation ends when the first tool starts running.
         endedAt: Math.min(m.time.completed ?? m.time.created, ...tools.filter((c) => c.time?.created).map((c) => c.time.created)),
         usage: {
           input: t.input ?? 0,
@@ -328,10 +312,6 @@ function loadSchema2(db: DatabaseSync, sessionId: string, counts: boolean): Sess
   return session;
 }
 
-// `opencode run` wraps a message argument that contains a space in double quotes
-// and escapes the quotes inside it. A text in that exact form is unwrapped, so a
-// `wf run` launch header starts the prompt. A typed prompt with an unescaped inner
-// quote keeps its text.
 export function unquoteRunPrompt(text: string): string {
   if (text.length < 2 || !text.startsWith('"') || !text.endsWith('"')) return text;
   const inner = text.slice(1, -1);

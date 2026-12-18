@@ -1,5 +1,3 @@
-// uc-14: how much of each plan's limit windows is used right now, from the providers,
-// the pace that uses each weekly window up by its reset, and what a full window is worth.
 import { monthlyUsd } from "../catalog.ts";
 import type { PlanUsage } from "../providers/index.ts";
 import { dur, table, times, usd } from "./format.ts";
@@ -16,8 +14,6 @@ const resetsIn = (ms: number | null, now: number) => {
   return dur(Math.max(0, ms - now));
 };
 
-// Points ahead (+) or behind (-) an even burn of the window to 100% at reset,
-// and the share per day that uses the rest by the reset.
 export function windowPace(usedPercent: number, minutes: number, resetsAt: number, now: number): { pace: number; perDay: number } {
   const windowMs = minutes * 60_000;
   const left = Math.min(windowMs, Math.max(0, resetsAt - now));
@@ -27,15 +23,12 @@ export function windowPace(usedPercent: number, minutes: number, resetsAt: numbe
   };
 }
 
-// `spent` holds each plan's API-equivalent cost since its weekly window started;
-// without it the value columns stay out.
 export function usageCommand(usages: PlanUsage[], flags: Record<string, string>, now: number, spent: Map<string, number> | null = null): string {
   const rows = usages.flatMap((u) => {
     const plan = u.plan?.name ?? `no plan in data/subscriptions.json (${u.provider})`;
     if (u.error) return [[plan, "-", "-", "-", "", "", "", "", "", u.error]];
     const shown = flags.w ?? "7d";
     const windows = u.windows.filter((w) => shown === "all" || windowName(w.minutes) === shown);
-    // A plan without the chosen window still gets a row, so no plan drops out of the table.
     if (windows.length === 0) return [[plan, "-", "-", "-", "", "", "", "", "", shown === "all" ? "no windows reported" : `no ${shown} window`]];
     return windows.map((w, i) => {
       const weekly = w.minutes === WEEK_MINUTES && w.usedPercent !== null && w.resetsAt !== null;
@@ -58,7 +51,6 @@ export function usageCommand(usages: PlanUsage[], flags: Record<string, string>,
   ].join("\n");
 }
 
-// The same readings as one JSON document for another tool, every window with its pace.
 export function usageJson(usages: PlanUsage[], now: number): string {
   return JSON.stringify(
     {

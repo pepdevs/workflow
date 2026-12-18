@@ -1,10 +1,7 @@
-// Codex CLI reports its own login's rate limits over the app-server protocol:
-// JSON-RPC lines on standard input and output.
 import { spawn } from "node:child_process";
 
 const TIMEOUT_MS = 10_000;
 
-// The result of account/rateLimits/read.
 export function codexRateLimits(): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const child = spawn("codex", ["app-server"], { stdio: ["pipe", "pipe", "ignore"] });

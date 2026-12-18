@@ -1,20 +1,14 @@
-// uc-25: each session's turns, tool calls, subagents, context and compactions over
-// time as JSON, for a consumer that draws one session over time. No prompt text,
-// tool input or output, or path.
 import { type ModelCall, type Session, type Thread, type Turn } from "../model.ts";
 import { contextOf, rootThread, rootTurnCalls, rootTurns, spawnedThreads } from "../facts.ts";
 import { ADAPTER_OF, type Range, loadAll, parseWhen } from "./find.ts";
 import { USAGE_APART, activeIn, byStart, costOf, iso, startOf, topModel } from "./export.ts";
 
-// Raise when a field changes meaning or goes away; consumers check it before reading.
 export const DETAIL_SCHEMA = 1;
 
 type Cost = { costUsd: number | null; unpricedCalls: number };
 
 export type DetailTurn = Cost & {
-  // 1-based position among the session's root turns, as wf turns numbers them.
   index: number;
-  // The turn id wf prompts prints as `turn`.
   id: string;
   trigger: Turn["trigger"];
   startedAt: string;
@@ -28,7 +22,6 @@ export type DetailSubagent = Cost & {
   model: string | null;
   startedAt: string | null;
   endedAt: string | null;
-  // Index of the root turn that started it, or null when none did.
   turn: number | null;
 };
 
@@ -38,7 +31,6 @@ export type DetailTool = {
   category: string;
   name: string;
   failed: boolean;
-  // `main`, or the id of the subagent it ran in.
   thread: string;
   turn: number | null;
 };
@@ -58,7 +50,6 @@ export type DetailSession = {
 
 const isoOrNull = (ms: number | null | undefined) => (ms == null ? null : iso(ms));
 
-// The effort most root-thread turn calls used, else most calls of any thread.
 function effortOf(s: Session): string | null {
   const root = rootThread(s);
   const most = (calls: ModelCall[]) => {
@@ -70,9 +61,6 @@ function effortOf(s: Session): string | null {
   return most(turnCalls.filter((c) => c.threadId === root)) ?? most(turnCalls);
 }
 
-// The root turn that started each subagent: the turn of the tool call that spawned
-// it, through the subagent that spawned it when nested; else the turn whose spawned
-// threads hold it; else the latest root turn started by its first event.
 function subagentTurns(s: Session, turns: Turn[], firstAt: (t: Thread) => number | null): Map<string, Turn | null> {
   const root = rootThread(s);
   const out = new Map<string, Turn | null>();
@@ -166,7 +154,6 @@ function detailOf(s: Session): DetailSession {
         turn: turn ? indexOf.get(turn.id)! : null,
       };
     }).sort((a, b) => (a.startedAt ?? "￿").localeCompare(b.startedAt ?? "￿")),
-    // Calls without a start keep their logged order after those with one.
     tools: s.toolCalls.map((t, i) => ({ t, i })).sort((a, b) => (a.t.startedAt ?? Infinity) - (b.t.startedAt ?? Infinity) || a.i - b.i).map(({ t }) => ({
       startedAt: isoOrNull(t.startedAt),
       durationMs: t.startedAt !== null && t.endedAt !== null ? Math.max(0, t.endedAt - t.startedAt) : null,
@@ -181,7 +168,6 @@ function detailOf(s: Session): DetailSession {
   };
 }
 
-// The sessions active in the range, each whole, as wf prompts selects them.
 export function detailCommand(flags: Record<string, string>, base: string | undefined, now: number): string {
   const when: Range = parseWhen(flags.d ?? "30", now);
   const sessions = loadAll(base, when.from).filter((s) => activeIn(s, when)).map(detailOf).sort(byStart);

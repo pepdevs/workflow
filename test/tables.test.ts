@@ -1,4 +1,3 @@
-// One table per pure function, with at least one row per value it returns.
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { execFileSync } from "node:child_process";
@@ -412,7 +411,6 @@ test("recorded usage readings", () => {
   const text = `${lines.map((l) => JSON.stringify(l)).join("\n")}\nnot json\n{"at":1}\n`;
   const recorded = parseReadings(text);
   assert.deepEqual(recorded.map((r) => [r.provider, r.windowMinutes, r.usedPercent, r.threadId]), [["anthropic", 10080, 75, "recorded"], ["anthropic", 300, 12, "recorded"], ["openai", 10080, 66, "recorded"]]);
-  // Unchanged shares are skipped, a reset time a few seconds off is the same window, and a new share or window is kept.
   const next = readingLines([usage("anthropic", [{ ...window(10080, 75), resetsAt: resetsAt + 5_000 }, window(300, 20)]), usage("openai", [{ ...window(10080, 0), resetsAt: resetsAt + 7 * 86_400_000 }])], at + 900_000);
   assert.deepEqual(changedLines(recorded, next).map((l) => [l.provider, l.windowMinutes, l.usedPercent]), [["anthropic", 300, 20], ["openai", 10080, 0]]);
 });
@@ -487,7 +485,6 @@ test("sessionStatus", () => {
     const kinds: Record<string, string> = { "same command repeated": "repeated command", "failing tools": "failed tools", "context over budget": "context budget", "hourly cost": "hourly cost", compactions: "compactions", incidents: "incidents" };
     assert.deepEqual(st.flagKinds, kinds[name] ? [kinds[name]] : [], name);
   }
-  // A subagent call logged after the root thread's calls does not name the session's model.
   const withAgent = session([call(2, "tool_use"), call(1, "tool_use")]);
   withAgent.threads.push({ id: "a", parentId: "t", name: null, agentType: null, spawnedByToolCallId: null });
   withAgent.modelCalls.splice(1, 0, { ...call(5, "end_turn"), id: "sub", threadId: "a", model: "claude-sonnet-5" });
@@ -886,7 +883,6 @@ test("Grok Build and Pi route against one Example Xai window", () => {
   assert.equal(routesFrom([retired], "evaluate", [], now, usages).some((r) => r.name === "gpt-5.6-sol"), false);
 });
 
-// Provider responses with invented values, in the shapes each endpoint returns.
 test("provider usage parsers", () => {
   const at = Date.parse("2026-09-01T00:00Z");
   const iso = (ms: number | null) => (ms === null ? null : new Date(ms).toISOString().slice(0, 16));
@@ -930,7 +926,6 @@ test("turn aggregates through commands and checks", () => {
       incidents: [], compactions: [], quotaReadings: [], reportedCostUsd: 0.05,
     };
   };
-  // List price per average call: summed input above 200k keeps the standard rate, and the reported $0.05 stays secondary.
   const rows: [string, Session, string, string, string | null, number, string][] = [
     ["summed input above price threshold", make("a", [{ model: "grok-4.6", calls: 3, input: 210_000 }], 55_000), "55k est.", "55k est.", null, 3, "$0.4"],
     ["missing context", make("b", [{ model: "grok-4.6", calls: 2, input: 210_000 }], null), "unknown", "unknown", "unknown", 2, "$0.4"],
@@ -954,7 +949,6 @@ test("turn aggregates through commands and checks", () => {
     assert.ok(modelTable([row], false).includes(tableContext), name);
     const routes = routesFrom([s], "implement", [], at + 11_000, null);
     assert.equal(sessionStatus(s, at + 11_000).flagKinds.includes("context budget"), false, name);
-    // Retired grok-4.7 calls leave the route table.
     if (name !== "mixed model") assert.equal(routes.reduce((n, r) => n + r.calls, 0), calls, name);
     if (name === "mixed model") assert.deepEqual(routes.filter((r) => r.calls).map((r) => [r.name, r.calls]), [["grok-4.6", 2]]);
   }
@@ -985,10 +979,7 @@ test("modelRows", () => {
     session("d", "task", "evaluate", "claude-opus-5-5", "end_turn", "completed", 10_000),
   ]).map((r) => [r.skill, r.sessions, r.finished, r.medianPeak, r.overBudget]);
   const expected = [
-    // the launch skill wins over the skills the session used
     ["critique", 1, 1, 250_000, 1],
-    // tool use and interruption leave a session unfinished; median of 100k
-    // and 50k; d loaded evaluate without wf run and counts for no skill
     ["evaluate", 2, 0, 75_000, 0],
   ];
   assert.deepEqual(rows, expected);
@@ -1165,7 +1156,6 @@ test("usageCommand keeps plans without the chosen window", () => {
     ["all", [/Both\s+5h/, /^\s+7d\s+10%/m, /None\s+-.*no windows reported/]],
   ];
   for (const [w, patterns] of rows) for (const pattern of patterns) assert.match(usageCommand(usages, { w }, now), pattern, `${w} ${pattern}`);
-  // A weekly row with spend shows it, the full window and the multiplier; 5h rows and plans without spend show none.
   const priced = { provider: "anthropic", plan: subscriptionOf("anthropic", now), windows: [window(300), window(7 * 1440)] } as never;
   const text = usageCommand([priced, usage("Both", [window(7 * 1440)])], { w: "all" }, now, new Map([["Example Anthropic", 30]]));
   assert.match(text, /Example Anthropic\s+5h\s+10%\s+1:00:00\n/);

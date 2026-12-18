@@ -1,9 +1,5 @@
 import { type Launch, type LaunchOptions, type RunResult, jsonLines } from "../common/launch.ts";
 
-// `opencode run --format json` prints parts with their sessionID. Text parts
-// after the last step_start form the reply. Read mode runs the plan agent;
-// write mode passes --auto to approve what OpenCode would ask for, such as
-// access outside the working directory, which a headless run cannot answer.
 export function launchOpenCode(o: LaunchOptions): Launch {
   return {
     command: "opencode",

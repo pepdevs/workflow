@@ -1,7 +1,6 @@
 import { existsSync } from "node:fs";
 import { measureRepository, formatRepository, repositoryJson } from "../repos/index.ts";
 
-// With --json a failure throws, so a caller that stores the document sees a non-zero exit.
 export function repoCommand(args: string[]): string {
   const words: string[] = [];
   let depth = 2;

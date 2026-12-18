@@ -83,7 +83,6 @@ test("Claude Code web calls carry their query or URL and form chains", () => {
     ]);
     const calls = JSON.parse(String(run(["web", "-d", "2002-02-14", "--json", "--root", root]))).calls;
     assert.deepEqual(calls.map((c: any) => [c.tool, c.chain, c.position]), [["WebSearch", 0, 0], ["WebSearch", 0, 1], ["WebSearch", 0, 2], ["WebFetch", 0, 3], ["WebSearch", 1, 0]]);
-    // Of four searches, one ran beside the first, one came after its results and rewords the first.
     assert.match(String(run(["web", "-d", "2002-02-14", "--root", root])), /claude\s+WebSearch\s+2\s+2\s+25%\s+25%\s+25%\s+50%\s+50%/);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -94,7 +93,6 @@ test("Claude Code state from the last turn matches the whole log", () => {
   const root = mkdtempSync("test/claude-last-turn-");
   try {
     const id = "00000000-0000-4000-8000-000000000004";
-    // Session records start with parentUuid, as Claude Code writes them.
     const record = (type: string, uuid: string, at: string, message: object, extra: object = {}) =>
       JSON.stringify({ parentUuid: null, isSidechain: false, type, message, uuid, timestamp: at, cwd: "/work/app", sessionId: id, ...extra });
     const prompt = (uuid: string, at: string, content: string, extra: object = {}) => record("user", uuid, at, { role: "user", content }, extra);
@@ -106,16 +104,13 @@ test("Claude Code state from the last turn matches the whole log", () => {
     const lines = [
       prompt("p1", "2002-02-14T10:00:00.000Z", "[wf run skill=implement parent=claude:00000000-0000-4000-8000-000000000009]\nBuild it."),
       use("a1", "2002-02-14T10:00:01.000Z", "t-left-open", "npm run dev"),
-      // An API request copy names the open call with an answer; only session records count.
       JSON.stringify({ type: "api-request-blob", sessionId: id, messages: [{ content: [{ type: "tool_use", id: "t-left-open" }] }, { content: [{ tool_use_id: "t-left-open", type: "tool_result" }] }] }),
       prompt("p2", "2002-02-14T10:05:00.000Z", "Test it."),
-      // An answer written before its call leaves the call open.
       result("r2", "2002-02-14T10:05:02.000Z", "t-early"),
       use("a2", "2002-02-14T10:05:01.000Z", "t-early", "npm test"),
       use("a3", "2002-02-14T10:05:03.000Z", "t-answered", "npm run lint"),
       result("r3", "2002-02-14T10:05:04.000Z", "t-answered"),
       reply("a4", "2002-02-14T10:05:05.000Z"),
-      // A queued prompt is written before a compaction summary that carries an older time.
       prompt("p3", "2002-02-14T10:20:00.000Z", "Ship it."),
       prompt("p4", "2002-02-14T10:10:00.000Z", "This session is being continued from a previous conversation.", { isCompactSummary: true }),
       use("a5", "2002-02-14T10:20:01.000Z", "t-last", "git push"),
@@ -128,7 +123,6 @@ test("Claude Code state from the last turn matches the whole log", () => {
       assert.deepEqual(pick(window), pick(whole));
       return pick(window);
     };
-    // Each prefix of the log is a log as Claude Code wrote it so far.
     for (let n = 1; n <= lines.length; n++) {
       writeFileSync(join(root, "project", `${id}.jsonl`), lines.slice(0, n).join("\n") + "\n");
       for (const minutes of [21, 60]) state(Date.parse("2002-02-14T10:00:00.000Z") + minutes * 60_000);

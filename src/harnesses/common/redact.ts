@@ -1,21 +1,14 @@
-// Redaction shared by the fixture cutters.
 import { classifyApiError, shellCategory, shellProgram } from "../../catalog.ts";
 import { skillFromPath } from "./logs.ts";
 
-// A SKILL.md path that names only the skill.
 export const skillPath = (skill: string) => `skills/${skill}/SKILL.md`;
 
 export const TEXT = "<text>";
 
-// A string that is one token without spaces or slashes: an id, timestamp,
-// enum value, model name or tool name. Everything else is replaced.
 const TOKEN = /^[A-Za-z0-9_.:+@-]{0,80}$/;
 
-// Model and provider ids stay verbatim, slashes included.
 const KEEP_KEYS = new Set(["model", "modelID", "modelId", "providerID", "provider"]);
 
-// Replaces every string that is not a token, and every string under a key in
-// `textKeys`, with a placeholder. Object keys that are not tokens become `<key-n>`.
 export function redactJson(value: unknown, textKeys: Set<string>, inText = false, key = ""): unknown {
   if (typeof value === "string") return (!inText && TOKEN.test(value)) || KEEP_KEYS.has(key) ? value : TEXT;
   if (Array.isArray(value)) return value.map((v) => redactJson(v, textKeys, inText));
@@ -31,8 +24,6 @@ export function redactJson(value: unknown, textKeys: Set<string>, inText = false
   return value;
 }
 
-// A shell command reduced to what the classifier reads: its program, a
-// `sed -i` flag, and a SKILL.md it reads.
 export function redactCommand(command: string): string {
   const skill = /apply_patch|>\s*\S*SKILL\.md/.test(command) ? null : skillFromPath(command);
   return [
@@ -45,7 +36,6 @@ export function redactCommand(command: string): string {
     .join(" ");
 }
 
-// An error message reduced to a phrase that classifies the same way.
 const ERROR_PHRASES: Record<string, string> = {
   usage_limit: "usage limit",
   rate_limit: "rate limit",

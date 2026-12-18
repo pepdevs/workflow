@@ -1,7 +1,5 @@
 import { type Launch, type LaunchOptions, type RunResult, jsonLines } from "../common/launch.ts";
 
-// `codex exec --json` prints events: thread.started names the session, and
-// the last agent_message item is the reply.
 export function launchCodex(o: LaunchOptions): Launch {
   return {
     command: "codex",

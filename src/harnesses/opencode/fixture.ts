@@ -4,7 +4,6 @@ import { DatabaseSync } from "node:sqlite";
 import { TEXT, redactCommand, redactError, redactJson } from "../common/redact.ts";
 import { DB_NAME, databaseOf, openCodeRoots, type Schema, sessionRows, withDatabase } from "./logs.ts";
 
-// Keys whose string values are free text, however short.
 const TEXT_KEYS = new Set(["text", "input", "output", "metadata", "summary", "system", "title", "raw", "prompt", "description"]);
 
 function redactPart(p: any): any {
@@ -23,8 +22,6 @@ function redactMessage(m: any): any {
   return r;
 }
 
-// A schema 2 reply keeps its tool calls in `content`; each keeps what the
-// adapter reads, as redactPart does for schema 1.
 function redactContent(c: any): any {
   if (c.type !== "tool") return redactJson({ ...c, native: undefined }, TEXT_KEYS);
   const r = redactJson({ ...c, native: undefined, state: undefined }, TEXT_KEYS) as any;
@@ -56,8 +53,6 @@ const TABLES: Record<Schema, { session: string; rows: [table: string, redact: (r
   },
 };
 
-// Writes outDir/opencode.db holding only the session's and its descendants'
-// session and message rows, with text replaced by placeholders.
 export function cutOpenCodeFixture(sessionId: string, outDir: string, roots = openCodeRoots()): void {
   mkdirSync(outDir, { recursive: true });
   const target = join(outDir, DB_NAME);

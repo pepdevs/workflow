@@ -3,8 +3,6 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { type RunningSession, proc, scanFailure } from "../common/processes.ts";
 
-// Claude Code writes ~/.claude/sessions/<pid>.json for each running process,
-// naming its session and its /proc start time.
 const CLAUDE_PROCESSES = join(homedir(), ".claude", "sessions");
 
 export function runningClaude(strict = false): RunningSession[] {

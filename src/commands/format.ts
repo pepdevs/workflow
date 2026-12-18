@@ -1,7 +1,5 @@
-// Text formatting shared by the commands.
 import { stripVTControlCharacters } from "node:util";
 
-// Preserve line breaks and tabs while removing terminal commands and cursor controls.
 export const terminalText = (text: string) => stripVTControlCharacters(text).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "");
 
 const money = (n: number | null, currency: string) =>
@@ -13,13 +11,11 @@ export const eur = (n: number | null) => money(n, "€");
 
 export const tok = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(0)}k` : String(n));
 
-// Counts from 1,000 up in thousands with one decimal and separators, so repository sizes read alike in every command.
 export const thousands = (n: number) =>
   n < 1e3 ? String(n) : `${(n / 1e3).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}K`;
 
 export const pct = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : "-");
 
-// Hours, minutes and seconds as H:MM:SS, so right-aligned columns line up.
 export function dur(ms: number | null): string {
   if (ms === null || ms < 0) return "-";
   const s = Math.round(ms / 1000);
@@ -38,7 +34,6 @@ export const oneLine = (text: string | null, width: number) => {
   return t.length > width ? `${t.slice(0, width - 1)}…` : t;
 };
 
-// Last folder of a working directory, from a POSIX or a Windows path.
 export const folderName = (cwd: string | null) => (cwd ?? "-").split(/[\\/]/).filter(Boolean).at(-1) ?? "/";
 
 export function table(headers: string[], rows: string[][], rightAlign: number[] = []): string {

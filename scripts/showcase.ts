@@ -1,7 +1,3 @@
-// Renders the README images: real wf commands over an invented scene of five
-// sessions, written as terminal-style SVG files in docs/images/. An empty
-// --root keeps every command off real logs, provider usage and GitHub.
-// Run with `npm run showcase`; `--print` writes the text to stdout instead.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -20,7 +16,6 @@ const min = 60_000;
 
 const usage = (context: number, output: number) => ({ input: 2_000, cacheRead: context - 2_000, cacheWrite: 4_000, cacheWrite1h: 0, output, reasoning: 0 });
 
-// Calls every `every` minutes in [from, to], with context growing from `c0` to `c1`.
 function calls(thread: string, turn: string, provider: string, model: string, from: string, to: string, every: number, c0: number, c1: number, endTurn = true): Call[] {
   const out: Call[] = [];
   const start = at(from), end = at(to);
@@ -47,7 +42,6 @@ const turn = (id: string, thread: string, from: string, to: string | null, promp
   id, threadId: thread, trigger: "prompt", promptText, startedAt: at(from), endedAt: to === null ? null : at(to), outcome: to === null ? "unknown" : "completed",
 });
 
-// A plan window's share used, as a harness log reports it at 10:20.
 const quota = (provider: string, windowMinutes: number, usedPercent: number, resets: string) =>
   ({ threadId: "t", at: at("10:20"), provider, plan: null, windowMinutes, usedPercent, resetsAt: at(resets) });
 
@@ -61,9 +55,6 @@ function session(harness: Session["harness"], id: string, cwd: string, parts: Pi
 const ORCH = "a7f3c2d1-5b8e-4c6a-9d2f-1e0b7a6c5d4e";
 const header = (skill: string) => `[wf run skill=${skill} parent=claude:${ORCH} plan=acme/api#12 repo=acme/api]\nUse the installed ${skill} skill for this task.\n\n`;
 
-// An orchestrator in Claude Code plans rate limiting for an API and launches a
-// critic in Codex, a builder in Pi and a researcher in OpenCode. The researcher
-// repeats one command and has gone quiet. A person works on docs in Grok Build.
 const scene: Session[] = [
   session("claude-code", ORCH, "/work/api", {
     turns: [turn("o1", "t", "08:58", null, "Add rate limiting to the public API and ship it behind a flag")],
@@ -108,8 +99,6 @@ for (const [name, harness] of Object.entries(byAdapter)) {
   ADAPTERS[name as keyof typeof ADAPTERS].load = (ref: string) => mine.find((s) => s.id === ref)!;
 }
 
-// Each image: its file name, the command line shown, the arguments run, the lines
-// kept, and the table columns left out so the image stays readable at README width.
 const SHOTS: [string, string, string[], number, string[]][] = [
   ["status", "wf status", ["status", "-a", `${DAY}T10:31`, "-w", "2h"], Infinity, ["directory", "pid", "turn", "running", "last hour"]],
   ["plan", "wf plan 12", ["plan", "12", "-d", DAY], Infinity, []],
@@ -130,8 +119,6 @@ if (process.argv.includes("--print")) {
   for (const [name, shown, text] of shots) writeFileSync(`docs/images/${name}.svg`, svg(shown, text));
 }
 
-// Removes the named columns from each table: the dash row under a header marks the
-// column spans, and the table runs to the next blank line.
 function withoutColumns(lines: string[], names: string[]): string[] {
   if (!names.length) return lines;
   const out = [...lines];
@@ -146,7 +133,6 @@ function withoutColumns(lines: string[], names: string[]): string[] {
   return out;
 }
 
-// A terminal window: a title bar, the command line, then the output.
 function svg(shown: string, text: string): string {
   const lines = [`$ ${shown}`, ...text.split("\n")];
   const charW = 8.4, lineH = 19, pad = 18, bar = 34;

@@ -3,12 +3,8 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { type Launch, type LaunchOptions, type RemoteOptions, type RunResult, inUserUnit } from "../common/launch.ts";
 
-// `--add-dir` takes every folder that follows it, so it goes before another
-// option and never last, where it would swallow the prompt.
 const addDirArgs = (dirs: string[]) => (dirs.length ? ["--add-dir", ...dirs] : []);
 
-// Print mode ends with one JSON result naming the session and its reply.
-// Read mode restricts tool availability as well as permission approvals.
 export function launchClaude(o: LaunchOptions): Launch {
   return {
     command: "claude",
@@ -23,10 +19,6 @@ export function launchClaude(o: LaunchOptions): Launch {
   };
 }
 
-// An interactive session with Remote Control on, named for the phone and
-// claude.ai/code. Auto mode answers permission requests; one it holds waits
-// for the operator over Remote Control. Without --no-chrome a Chrome extension
-// dialog blocks the start.
 export function launchClaudeRemote(o: RemoteOptions): Launch {
   return inUserUnit(o, {
     command: "claude",
@@ -37,12 +29,8 @@ export function launchClaudeRemote(o: RemoteOptions): Launch {
   });
 }
 
-// Claude Code's own settings, which record the folders the operator trusted.
 const claudeConfig = () => join(process.env.CLAUDE_CONFIG_DIR ?? homedir(), ".claude.json");
 
-// Claude Code starts without its trust dialog in a folder the operator trusted
-// or inside one. An interactive session in any other folder waits at that
-// dialog and never logs its prompt. Reads the settings and never changes them.
 export function claudeTrusted(dir: string, config = claudeConfig()): boolean {
   let projects: Record<string, { hasTrustDialogAccepted?: unknown }> = {};
   try {

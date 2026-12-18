@@ -2,8 +2,6 @@ import { sep } from "node:path";
 import { type RunningSession, openFiles, processesNamed } from "../common/processes.ts";
 import { GROK_LIVE } from "./logs.ts";
 
-// Headless Grok Build keeps its root events file open. Its active-session
-// registry omits headless runs, and the command line has no session id.
 export function runningGrok(strict = false): RunningSession[] {
   return processesNamed("grok", strict).flatMap((p) => {
     const prefix = `${GROK_LIVE}${sep}`;

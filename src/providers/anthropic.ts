@@ -1,4 +1,3 @@
-// Claude plans: the OAuth usage endpoint that Claude Code's login can read.
 import { type AccountUsage, getJson, isRecord, UsageError, usageWindow } from "./common.ts";
 
 const USAGE_URL = "https://api.anthropic.com/api/oauth/usage";

@@ -1,12 +1,9 @@
-// Unified session model from research/unified-model.md, as plain data.
-// Times are epoch milliseconds. Output tokens include reasoning tokens.
-
 export type Harness = "codex" | "claude-code" | "pi" | "opencode" | "grok" | "copilot";
 
 export type Usage = {
-  input: number; // uncached input
+  input: number;
   cacheRead: number;
-  cacheWrite: number; // all cache writes, one-hour writes included
+  cacheWrite: number;
   cacheWrite1h: number;
   output: number;
   reasoning: number;
@@ -16,7 +13,6 @@ export type Thread = {
   id: string;
   parentId: string | null;
   name: string | null;
-  // The kind of agent the harness ran in a subagent thread, such as code-review.
   agentType: string | null;
   spawnedByToolCallId: string | null;
 };
@@ -34,8 +30,6 @@ export type Turn = {
   outcome: "completed" | "interrupted" | "error" | "unknown";
 };
 
-// Model names a harness reader writes when its log names no model: Codex, Claude
-// and Copilot calls before a model is known, and Pi's compaction calls.
 export const UNNAMED_MODELS: ReadonlySet<string> = new Set(["unknown", "compaction"]);
 
 type Measurement = {
@@ -63,7 +57,6 @@ export type ModelCall = Measurement & (
       compaction?: never;
       callCount: number;
       apiDurationMs: number;
-      // Each call's duration when the harness logs call endpoints apart from the totals.
       callDurationsMs?: number[];
       contextObservation: { tokens: number; at: number } | null;
       modelUsages: { provider: string; model: string; callCount: number; usage: Usage }[];
@@ -84,21 +77,14 @@ export type ToolCall = {
   endedAt: number | null;
   status: "ok" | "failed" | "unknown";
   spawnsThreadId: string | null;
-  // Files or folders the call read, searched or changed, as the harness logged them.
   paths: string[];
-  // The line range a read asked for, such as `80-199`, or null for the whole file.
   lines: string | null;
-  // For a web call, what it did and the query, URL or pattern it named; null for other calls.
   web: WebUse | null;
-  // Characters of text the call returned to the model; null when the log keeps none.
   resultChars: number | null;
-  // Lines and words of that text, without line numbers a read tool added; null
-  // when unknown or when the load did not ask for counts.
   resultLines: number | null;
   resultWords: number | null;
 };
 
-// A search, a page opened, a find inside an opened page, or an action the log names no further.
 export type WebAction = "search" | "open" | "find" | "other";
 
 export type WebUse = { action: WebAction; target: string | null };
@@ -128,8 +114,6 @@ export type CompactionEvent = {
   postTokens: number;
 };
 
-// A harness report of subscription quota: the share of a limit window used,
-// and when that window resets. A limit hit reports 100.
 export type QuotaReading = {
   threadId: string;
   at: number;
@@ -151,14 +135,9 @@ export type Session = {
   id: string;
   title: string | null;
   cwd: string | null;
-  // repository is the remote URL or owner/name a harness logs at start, when it logs one.
   startGit?: { commit?: string; branch?: string; repository?: string; at: number };
-  // Every branch the root thread's records name, in order of first appearance,
-  // for a harness that logs the branch on each record.
   branches?: string[];
   harnessVersion: string | null;
-  // The context window in tokens the log names for the root thread's model, the
-  // latest when it changes; absent when the log names none.
   contextLimit?: number | null;
   threads: Thread[];
   turns: Turn[];
@@ -170,13 +149,9 @@ export type Session = {
   quotaReadings: QuotaReading[];
   reportedCostUsd: number | null;
   result?: SessionResult | null;
-  // The launch facts `wf run --remote-control` recorded beside the archive,
-  // for a session whose prompt carries no launch header.
   launchRecord?: LaunchRecord | null;
 };
 
-// What `wf run` knows at launch: the skill or role, the launching session, the
-// plan as <owner/repo>#<number>, and the starting repository and commit.
 export type LaunchRecord = { skill: string | null; parent: { harness: string; id: string } | null; plan?: string | null; repo?: string; commit?: string };
 
 export const emptyUsage = (): Usage => ({

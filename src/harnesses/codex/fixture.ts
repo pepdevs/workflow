@@ -3,11 +3,8 @@ import { dirname, join } from "node:path";
 import { TEXT, redactCommand, redactError, redactJson } from "../common/redact.ts";
 import { codexIndex, codexRoots, readLines, threadFilesOf } from "./logs.ts";
 
-// Keys whose string values are free text, however short.
 const TEXT_KEYS = new Set(["text", "message", "parsed_cmd", "approved_command_prefixes", "domain", "url", "query", "queries", "arguments", "input", "output", "last_agent_message", "instructions", "base_instructions", "user_instructions", "developer_instructions"]);
 
-// Writes the session and its subagent files under outDir, keeping their
-// relative paths, with text replaced by placeholders.
 export function cutCodexFixture(idOrPath: string, outDir: string, roots = codexRoots()): void {
   const { rel } = codexIndex(roots);
   const agents = new Map<string, string>();

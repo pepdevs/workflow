@@ -4,11 +4,8 @@ import { skillFromPath } from "../common/logs.ts";
 import { TEXT, redactCommand, redactError, redactJson, skillPath } from "../common/redact.ts";
 import { findPiSession, piRoots, readRecords } from "./logs.ts";
 
-// Keys whose string values are free text, however short.
 const TEXT_KEYS = new Set(["text", "thinking", "thinkingSignature", "textSignature", "arguments", "content", "summary", "name", "command", "output", "details", "errorMessage"]);
 
-// Writes the session under outDir in a directory named for no real path,
-// with text replaced by placeholders.
 export function cutPiFixture(idOrPath: string, outDir: string, roots = piRoots()): void {
   const [rel, file] = findPiSession(idOrPath, roots);
   const out = readRecords(file).map((rec) => {
