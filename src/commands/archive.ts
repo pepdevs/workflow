@@ -1,11 +1,8 @@
-// Copies raw harness logs into the archive before harnesses delete them.
-// uc-6. It reads no record formats: each harness names its live directory and files.
 import { closeSync, constants, existsSync, fchmodSync, fstatSync, futimesSync, mkdirSync, openSync, readSync, statSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { ADAPTERS, ARCHIVE_ROOT, unionFiles } from "../harnesses/index.ts";
 import { table } from "./format.ts";
 
-// Copies keep whole milliseconds of the modification time.
 const mtime = (file: string) => Math.trunc(statSync(file).mtimeMs);
 
 export type ArchiveResult = { harness: string; files: number; copied: number; shrunk: number };
@@ -29,8 +26,6 @@ function copy(from: string, to: string): void {
   } finally { closeSync(source); }
 }
 
-// Never deletes. Copies a file that is new or has grown. A live file smaller
-// than its archived copy is kept next to it as <name>.shrunk-<n>, once.
 export function archiveTree(live: string, target: string, include: (rel: string) => boolean): Omit<ArchiveResult, "harness"> {
   const result = { files: 0, copied: 0, shrunk: 0 };
   for (const [rel, from] of unionFiles([live], include)) {

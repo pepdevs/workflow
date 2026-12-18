@@ -1,4 +1,3 @@
-// Time twenty committed workflow trees and count distinct regular blobs across them.
 import { spawnSync } from "node:child_process";
 import { measureRepository } from "../src/repos/index.ts";
 

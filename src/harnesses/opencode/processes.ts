@@ -1,8 +1,6 @@
 import { type RunningSession, onlyWrittenSince, processesNamed } from "../common/processes.ts";
 import { databases, knownSchemas, openCodeRoots, SESSION_TABLE, withDatabase } from "./logs.ts";
 
-// OpenCode processes share one database, so a process writes the one root
-// session of its working directory updated since it started.
 export function runningOpenCode(strict = false): RunningSession[] {
   const processes = processesNamed("opencode", strict);
   const file = databases(openCodeRoots())[0];

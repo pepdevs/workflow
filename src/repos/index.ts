@@ -5,7 +5,6 @@ import { createRequire } from "node:module";
 import { repositoryEntries, type RepositoryEntry } from "../catalog.ts";
 import { table, thousands } from "../commands/format.ts";
 
-// The tokenizer's tables take most of the CLI's start-up, so only `wf repo` loads them.
 let tokenizer: typeof import("gpt-tokenizer/encoding/o200k_base") | null = null;
 const encode = (...args: Parameters<typeof import("gpt-tokenizer/encoding/o200k_base").encode>) =>
   (tokenizer ??= createRequire(import.meta.url)("gpt-tokenizer/encoding/o200k_base")).encode(...args);
@@ -45,11 +44,8 @@ function glob(path: string, pattern: string): boolean {
   return matchesGlob(path, pattern) || (pattern.endsWith("/**") && path.startsWith(pattern.slice(0, -3) + "/"));
 }
 
-// Each folder that holds a SKILL.md is a skill folder.
 export const skillFolders = (paths: Iterable<string>): Set<string> => new Set([...paths].filter((p) => basename(p) === "SKILL.md").map(dirname));
 
-// The text agents are instructed by: the top-level agent documents, docs/runbooks/, every
-// file of a skill folder, and .claude/ and .agents/.
 function isInstructions(parts: string[], skills?: ReadonlySet<string>): boolean {
   if (parts.length === 1) return INSTRUCTION_FILES.has(parts[0]) || parts[0] === "SKILL.md";
   if (parts[0] === ".claude" || parts[0] === ".agents" || (parts[0] === "docs" && parts[1] === "runbooks") || parts.at(-1) === "SKILL.md") return true;
@@ -57,7 +53,6 @@ function isInstructions(parts: string[], skills?: ReadonlySet<string>): boolean 
   return false;
 }
 
-// A binary file (`text` false) is never instructions.
 export function categoryOf(path: string, entry?: RepositoryEntry, skills?: ReadonlySet<string>, text = true): Category {
   for (const category of OVERRIDE_ORDER) if ((text || category !== "instructions") && entry?.categories?.[category]?.some((pattern) => glob(path, pattern))) return category;
   const parts = path.split("/");
@@ -79,7 +74,6 @@ export function measureRepository(directory: string, commit = "HEAD", selected?:
   const remote = spawnSync("git", ["remote", "get-url", "origin"], { cwd: root, env: gitEnv, encoding: "utf8" });
   const identity = remote.status === 0 ? /(?:github\.com[:/])([^/]+\/[^/.]+)(?:\.git)?\s*$/.exec(remote.stdout)?.[1] : undefined;
   const entry = identity ? repositoryEntries[identity] : undefined;
-  // A tag peels to its commit; a tree, as a test passes, stays itself.
   const objectName = (name: string) => spawnSync("git", ["rev-parse", "--verify", "--quiet", "--end-of-options", name], { cwd: root, env: gitEnv, encoding: "utf8" }).stdout?.trim() ?? "";
   const sha = objectName(`${commit}^{commit}`) || objectName(commit);
   if (!sha) throw new Error(`repo: not a valid object name: ${commit}`);
@@ -89,7 +83,6 @@ export function measureRepository(directory: string, commit = "HEAD", selected?:
     return match && (match[1] === "100644" || match[1] === "100755") ? [{ oid: match[2], path: match[3] }] : [];
   });
   const skills = skillFolders(records.map((r) => r.path));
-  // A blob is read when its category is selected as text or as binary, since only its content tells which.
   const wanted = (path: string) => !selected || selected.has(categoryOf(path, entry, skills)) || selected.has(categoryOf(path, entry, skills, false));
   const oids = [...new Set(records.filter((r) => !LOCKFILES.has(basename(r.path)) && wanted(r.path) && !blobCache.has(r.oid)).map((r) => r.oid))];
   const batch = oids.length ? git(root, ["cat-file", "--batch"], oids.join("\n") + "\n") : Buffer.alloc(0);
@@ -145,10 +138,8 @@ const totalOf = (report: RepoReport): Measures => {
   return total;
 };
 
-// Raise when a field changes meaning or goes away; consumers check it before reading.
 export const REPO_SCHEMA = 1;
 
-// One JSON document: the tree read, and files, lines and tokens per category and in total.
 export function repositoryJson(report: RepoReport): string {
   const counts = (m: Measures) => ({ files: m.files, lines: m.lines, tokens: m.tokens });
   const categories = Object.fromEntries(CATEGORIES.map((c) => [c, counts(report.categories[c])]));

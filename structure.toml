@@ -1,0 +1,10 @@
+ignore = [
+  "test/fixtures/**",
+  "test/fixture-variants/**",
+  "test/job-fixtures/**",
+  "test/invented/**",
+  "test/archive/**",
+  "test/golden/**",
+]
+
+[links]

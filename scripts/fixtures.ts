@@ -1,4 +1,3 @@
-// Cut redacted fixtures from an explicit, uncommitted source map.
 import { readFileSync, rmSync } from "node:fs";
 import { resolve, sep } from "node:path";
 import { ADAPTERS, cutClaudeJobFixture, isHarnessName, type Adapter, type HarnessName } from "../src/harnesses/index.ts";
@@ -41,7 +40,6 @@ const cuts: Cut[] = input.map((value: unknown) => {
   }
   return { harness, id, out, roots, options };
 });
-// Validate the complete source map before replacing any fixture directory.
 for (const directory of new Set(cuts.map((cut) => cut.out))) rmSync(directory, { recursive: true, force: true });
 for (const cut of cuts) {
   if (cut.harness === "claude-job") cutClaudeJobFixture(cut.id, cut.session, cut.out);

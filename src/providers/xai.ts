@@ -1,4 +1,3 @@
-// SuperGrok: the Grok CLI endpoints that name the user, then its credit use.
 import { type AccountUsage, getJson, isRecord, UsageError, usageWindow } from "./common.ts";
 
 const USER_URL = "https://cli-chat-proxy.grok.com/v1/user?include=subscription";
@@ -10,7 +9,6 @@ export function parseXaiBilling(billing: unknown): AccountUsage {
   const period = isRecord(config.currentPeriod) ? config.currentPeriod : {};
   const [start, end] = [Date.parse(period.start), Date.parse(period.end ?? config.billingPeriodEnd)];
   const minutes = Number.isFinite(start) && Number.isFinite(end) && end > start ? (end - start) / 60_000 : null;
-  // Protobuf JSON omits zero values: a period without a share is 0% used.
   const used = config.creditUsagePercent ?? (minutes === null ? undefined : 0);
   const window = usageWindow(minutes, used, period.end ?? config.billingPeriodEnd);
   return { planType: typeof billing.subscriptionTier === "string" ? billing.subscriptionTier : null, windows: window.usedPercent === null ? [] : [window] };

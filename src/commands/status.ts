@@ -1,4 +1,3 @@
-// uc-10: what runs now, and which sessions are stuck or spiralling.
 import { ADAPTERS, HARNESS_NAMES, type HarnessName, type RunningSession } from "../harnesses/index.ts";
 import { CONTEXT_BUDGET, shellProgram, STATUS } from "../catalog.ts";
 import { type Session, type ToolCall } from "../model.ts";
@@ -6,8 +5,6 @@ import { type Found, findSessions, parseAt, shortIds } from "./find.ts";
 import { dur, folderName, oneLine, table, tok, usd } from "./format.ts";
 import { callCost, contextOf, countBy, launchOf, primaryModel, rootThread, rootTurns, sum, titleOf } from "../facts.ts";
 
-// The session as its logs stood at `at`: later events are dropped, and turns
-// and tool calls that ended later are still open.
 function asOf(s: Session, at: number): Session {
   const open = <T extends { endedAt: number | null }>(x: T): T => (x.endedAt !== null && x.endedAt > at ? { ...x, endedAt: null } : x);
   return {
@@ -19,10 +16,8 @@ function asOf(s: Session, at: number): Session {
   };
 }
 
-// Stop reasons of a model call that asked for tools, so its turn goes on.
 const TOOL_USE_STOPS = new Set(["tool_use", "toolUse", "tool-calls"]);
 
-// Ended: the logs show an open turn, but no harness process writes the session.
 export type SessionState = "working" | "stuck" | "ended" | "waiting" | "idle";
 
 export type FlagKind = "repeated command" | "failed tools" | "hourly cost" | "context budget" | "compactions" | "incidents";
@@ -39,10 +34,6 @@ export type Status = {
   flagKinds: FlagKind[];
 };
 
-// State and warning flags of a session at `at`, from its logs up to then.
-// Working: a root turn is open and events keep arriving. Stuck: the open turn
-// has had no event for STATUS.quiet minutes, or one tool has run STATUS.tool
-// minutes. Waiting: a tool is asking the person. Idle: no root turn is open.
 export function sessionStatus(full: Session, at: number): Status {
   const s = asOf(full, at);
   const minute = 60_000;
@@ -53,8 +44,6 @@ export function sessionStatus(full: Session, at: number): Status {
     ...s.toolCalls.flatMap((t) => [t.startedAt!, t.endedAt ?? t.startedAt!]),
   );
   const openTools = s.toolCalls.filter((t) => t.endedAt === null).sort((a, b) => a.startedAt! - b.startedAt!);
-  // Adapters close the last turn at its last event. It is still open while
-  // Codex has not completed it, its last call asked for tools, or a tool runs.
   const lastTurn = rootTurns(s).at(-1) ?? null;
   const lastCall = s.modelCalls.filter((c) => c.turnId === lastTurn?.id).at(-1);
   const openTurn =
@@ -73,7 +62,6 @@ export function sessionStatus(full: Session, at: number): Status {
   const lastHour = s.modelCalls.filter((c) => c.endedAt > hourAgo);
   const lastHourUsd = sum(lastHour.map((c) => callCost(c) ?? 0));
   const root = rootThread(s);
-  // Adapters append subagent calls after the root thread's, so take the latest root call by time.
   const lastRootCall = s.modelCalls.filter((c) => c.threadId === root && c.purpose === "turn").sort((a, b) => a.endedAt - b.endedAt).at(-1);
   const context = lastRootCall ? contextOf(lastRootCall) : null;
   const recent = s.toolCalls.filter((t) => t.startedAt! > hourAgo).sort((a, b) => a.startedAt! - b.startedAt!).slice(-20);
@@ -100,11 +88,10 @@ export function sessionStatus(full: Session, at: number): Status {
   };
 }
 
-// The repeated-command and failed-tool flags over a time-ordered window of tool calls.
 function toolFlags(recent: ToolCall[]): { kind: "repeated command" | "failed tools"; detail: string }[] {
   const out: { kind: "repeated command" | "failed tools"; detail: string }[] = [];
-  // A bare sleep waits for other work, so repeating it is no loop.
-  const [command, repeats] = countBy(recent.filter((t) => t.command && !/^sleep\s+[\d.]+[smhd]?$/.test(t.command.trim())), (t) => t.command!)[0] ?? ["", 0];
+  const sleepWaitingForOtherWork = /^sleep\s+[\d.]+[smhd]?$/;
+  const [command, repeats] = countBy(recent.filter((t) => t.command && !sleepWaitingForOtherWork.test(t.command.trim())), (t) => t.command!)[0] ?? ["", 0];
   if (repeats >= STATUS.repeat) out.push({ kind: "repeated command", detail: `same command ×${repeats}: ${oneLine(command, 40)}` });
   const failed = recent.slice(-10).filter((t) => t.status === "failed").length;
   if (failed >= STATUS.failed) out.push({ kind: "failed tools", detail: `${failed} of the last 10 tool calls failed` });
@@ -113,8 +100,6 @@ function toolFlags(recent: ToolCall[]): { kind: "repeated command" | "failed too
 
 export type FlagEvent = { kind: "repeated command" | "failed tools"; at: number; detail: string };
 
-// The first time each tool flag of wf status fired over the whole session: the
-// status window evaluated as of each tool call's start.
 export function toolFlagHistory(s: Session): FlagEvent[] {
   const calls = s.toolCalls.filter((t) => t.startedAt !== null).sort((a, b) => a.startedAt! - b.startedAt!);
   const seen = new Map<FlagEvent["kind"], FlagEvent>();
@@ -127,7 +112,6 @@ export function toolFlagHistory(s: Session): FlagEvent[] {
   return [...seen.values()].sort((a, b) => a.at - b.at);
 }
 
-// Reconcile logs with a known process inventory before either command filters rows.
 export function observedStatus(s: Session, at: number, pids: number[] | null): Status {
   const st = sessionStatus(s, at);
   if (pids !== null && pids.length === 0 && st.state !== "idle") st.state = "ended";
@@ -147,9 +131,6 @@ export type SubagentStatus = {
   costUsd: number;
 };
 
-// Subagent threads still running at `at`, each after the thread that spawned it.
-// A subagent runs while the tool call that spawned it is open, or while its own
-// last turn is open by the same rules as a root turn. State follows the root's rules.
 export function subagentStatus(full: Session, at: number): SubagentStatus[] {
   const s = asOf(full, at);
   const minute = 60_000;
@@ -208,8 +189,6 @@ const STATE_ORDER: SessionState[] = ["stuck", "ended", "waiting", "working", "id
 
 type StatusRow = Pick<Status, "state"> & { pids: number[]; running: string };
 
-// The header and running cells for listed rows.
-// A process makes a row running; an ended row has no process and no running tool.
 export function statusPresentation(rows: StatusRow[], finished: number, processesKnown: boolean): { header: string; running: string[] } {
   const hidden = finished ? ` ${finished} finished session${finished === 1 ? "" : "s"} hidden; wf ls -d1h lists them.` : "";
   if (rows.length === 0) return { header: `No active sessions.${hidden}`, running: [] };
@@ -230,21 +209,18 @@ export function statusPresentation(rows: StatusRow[], finished: number, processe
   };
 }
 
-// Sessions with an event in the `window` minutes before `at`.
 export function statusCommand(flags: Record<string, string>, base: string | undefined, now: number, asJson = false): string {
   const at = flags.a === undefined ? now : parseAt(flags.a);
   const window = flags.w === undefined ? STATUS.window : parseMinutes(flags.w);
   const from = at - window * 60_000;
   const sessions = findSessions(base);
   const short = shortIds(sessions.map((f) => f.id));
-  // Processes exist only now and only for the default log locations.
   const live = flags.a === undefined && base === undefined ? runningSessions() : null;
   const rows: { found: Found; s: Session; st: Status; pids: number[] }[] = [];
   let finished = 0;
   for (const found of sessions.filter((f) => f.updatedAt >= from)) {
     let s: Session;
     try {
-      // JSON names no cost or title, so the current state needs only the last turn.
       s = ADAPTERS[found.harness].load(found.ref, found.roots, { lastTurn: asJson && flags.a === undefined });
     } catch {
       continue;
@@ -253,7 +229,6 @@ export function statusCommand(flags: Record<string, string>, base: string | unde
     const pids = live?.filter((r) => r.harness === found.harness && r.id === found.id).map((r) => r.pid) ?? [];
     const st = observedStatus(s, at, live === null ? null : pids);
     if (st.lastEventAt < from || st.lastEventAt > at) continue;
-    // An idle session without a process has finished.
     if (live && pids.length === 0 && st.state === "idle") {
       finished++;
       continue;
@@ -264,7 +239,6 @@ export function statusCommand(flags: Record<string, string>, base: string | unde
   if (asJson) return statusJson(rows, at);
   const presentation = statusPresentation(rows.map(({ st, pids }) => ({ state: st.state, pids, running: st.running ? `${oneLine(st.running.name, 16)} ${dur(at - st.running.startedAt)}` : "-" })), finished, live !== null);
   if (rows.length === 0) return presentation.header;
-  // Sessions launched by a listed session follow it, indented.
   const key = (harness: string, id: string) => `${harness}:${id}`;
   const listed = new Set(rows.map((r) => key(r.found.harness, r.found.id)));
   const parentKey = (r: (typeof rows)[number]) => {
@@ -282,7 +256,6 @@ export function statusCommand(flags: Record<string, string>, base: string | unde
   const indent = (depth: number) => (depth ? `${"  ".repeat(depth - 1)}└ ` : "");
   const out = ordered.flatMap(({ row, depth }) => {
     const { found, s, st, pids } = row;
-    // A background subagent can run while its session is idle; an ended session runs none.
     const agents = st.state === "ended" ? [] : subagentStatus(s, at);
     return [[
     found.harness,
@@ -325,8 +298,6 @@ export function statusCommand(flags: Record<string, string>, base: string | unde
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
-// The listed sessions as one JSON document, for a launcher that acts on a session's state.
-// It carries no title or prompt text.
 function statusJson(rows: { found: Found; s: Session; st: Status; pids: number[] }[], at: number): string {
   return JSON.stringify({
     at: iso(at),
@@ -349,12 +320,10 @@ function statusJson(rows: { found: Found; s: Session; st: Status; pids: number[]
   }, null, 2);
 }
 
-// Every live harness process with the root session it writes.
 function runningSessions(): (RunningSession & { harness: HarnessName })[] {
   return HARNESS_NAMES.flatMap((harness) => ADAPTERS[harness].running().map((r) => ({ ...r, harness })));
 }
 
-// Minutes from `-w`: N minutes, Nh or Nd.
 function parseMinutes(text: string): number {
   const m = /^(\d+(?:\.\d+)?)([mhd]?)$/.exec(text);
   if (!m) throw new Error(`bad window ${text}: use N (minutes), Nh or Nd`);

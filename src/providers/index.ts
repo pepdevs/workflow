@@ -1,6 +1,3 @@
-// Plan usage read from each provider through the login a harness already
-// holds. Every source runs in parallel; a failed source reports why and
-// leaves the other plans intact.
 import { subscriptionOf, type Subscription } from "../catalog.ts";
 import { LOGINS } from "../harnesses/index.ts";
 import { claudeUsage } from "./anthropic.ts";
@@ -18,7 +15,6 @@ export { READINGS_FILE, changedLines, parseReadings, readingLines, recordUsage, 
 
 export type PlanUsage = { source: string; provider: string; plan: Subscription | null; planType: string | null; windows: UsageWindow[]; error: string | null };
 
-// `provider` is the harness provider name that data/subscriptions.json lists.
 const SOURCES: { source: string; provider: string; read: (now: number) => Promise<AccountUsage> }[] = [
   { source: "codex app-server", provider: "openai", read: async () => parseCodexRateLimits(await LOGINS.codexRateLimits()) },
   { source: "pi openai-codex", provider: "openai-codex", read: async (now) => chatGptUsage(await LOGINS.piBearerToken("openai-codex"), now) },

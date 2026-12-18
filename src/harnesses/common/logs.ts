@@ -1,4 +1,3 @@
-// Log files shared by every harness: the archive, file indexes and prompt markers.
 import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, relative } from "node:path";
@@ -24,18 +23,14 @@ export function resultFromReply(reply: string): SessionResult | null {
   return { status: value.status, pullRequest: value.pullRequest, headSha: value.headSha.toLowerCase() };
 }
 
-// Raw harness logs copied by `workflow archive`, one directory per harness.
 export const ARCHIVE_ROOT = process.env.WORKFLOW_ARCHIVE ?? join(homedir(), ".local", "share", "workflow", "archive");
 
 export const archiveDir = (harness: string) => join(ARCHIVE_ROOT, harness);
 
-// Files under the roots, keyed by path relative to their root. The first root
-// holding a relative path wins, so the live copy of a file shadows the archived one.
 export function unionFiles(roots: string[], keep: (rel: string) => boolean): Map<string, string> {
   const out = new Map<string, string>();
   for (const root of roots) {
     if (!existsSync(root)) continue;
-    // Directory entries carry their type, as lstat would report it.
     const walk = (dir: string) => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
         const p = join(dir, entry.name);
@@ -51,11 +46,8 @@ export function unionFiles(roots: string[], keep: (rel: string) => boolean): Map
   return out;
 }
 
-// A root session found without parsing it: what `load` takes, the session id,
-// and when its log was last written.
 export type SessionRef = { ref: string; id: string; updatedAt: number };
 
-// Reuse each file index while loading sessions; each listing refreshes it.
 export function cachedByRoots<T>(build: (roots: string[]) => T): (roots: string[], refresh?: boolean) => T {
   const cache = new Map<string, T>();
   return (roots, refresh = false) => {
@@ -65,7 +57,6 @@ export function cachedByRoots<T>(build: (roots: string[]) => T): (roots: string[
   };
 }
 
-// Skill name from any text that names a SKILL.md path: the directory above it.
 export function skillFromPath(text: string): string | null {
   const m = /([A-Za-z0-9_.-]+)\/SKILL\.md/.exec(text);
   return m ? m[1] : null;
@@ -77,18 +68,14 @@ export function turnTriggerFromText(text: string): "prompt" | "command" | "notif
   return "prompt";
 }
 
-// Programs whose file arguments a shell read names, and the options that take a value.
 const SHELL_READERS = new Set(["cat", "sed", "nl", "head", "tail", "rg", "grep", "wc", "less", "bat"]);
 const SEARCH_OPTIONS = ["-e", "-f", "-g", "--glob", "-t", "--type", "-T", "--type-not", "-A", "-B", "-C", "-m", "--max-count"];
 const VALUE_OPTIONS: Record<string, string[]> = { head: ["-n", "-c"], tail: ["-n", "-c"], sed: ["-e", "-f"], grep: SEARCH_OPTIONS, rg: SEARCH_OPTIONS };
 
-// Files a shell command reads, and the line range when it reads one file with
-// `sed -n 'a,bp'` or `head -n N`. Words holding `$`, globs or redirections are skipped.
 export function shellReads(command: string): { paths: string[]; lines: string | null } {
   const paths: string[] = [];
   let lines: string | null = null;
   for (const line of command.split("\n")) {
-    // Quoted words keep their operators; &&, ||, ; and | outside quotes end a command.
     const tokens = line.match(/'[^']*'|"(?:[^"\\]|\\.)*"|&&|\|\||[;|]|[^\s'";|&]+/g) ?? [];
     const segments: string[][] = [[]];
     for (const token of tokens) {
@@ -114,7 +101,6 @@ export function shellReads(command: string): { paths: string[]; lines: string | 
         if (w.startsWith("-")) continue;
         args.push(w);
       }
-      // sed, grep and rg take their script or pattern first unless -e gave it.
       if (["sed", "grep", "rg"].includes(program) && !expression) {
         const script = args.shift() ?? "";
         const range = /^(\d+)(?:,(\d+))?p$/.exec(script);
@@ -127,20 +113,16 @@ export function shellReads(command: string): { paths: string[]; lines: string | 
   return { paths: unique, lines: unique.length === 1 ? lines : null };
 }
 
-// The range a read tool asked for, from a first line and a line count.
 export function lineRange(offset: unknown, limit: unknown): string | null {
   const from = typeof offset === "number" && offset > 0 ? offset : 1;
   if (typeof limit !== "number" || limit <= 0) return typeof offset === "number" && offset > 1 ? `${from}-` : null;
   return `${from}-${from + limit - 1}`;
 }
 
-// Argument names that hold a file or folder across the harnesses' file tools.
 const PATH_ARGS = ["file_path", "filePath", "path", "target_file", "target_directory", "notebook_path"];
 
-// Argument names that hold a web call's query or URL across the harnesses' web tools.
 const WEB_ARGS = ["query", "search_query", "url"];
 
-// The action and query or URL of a call to a web tool `name`; null for other tools.
 export function webUse(name: string, args: any): WebUse | null {
   const action = webAction(name);
   if (!action) return null;
@@ -148,8 +130,6 @@ export function webUse(name: string, args: any): WebUse | null {
   return { action, target: target ?? null };
 }
 
-// The paths and line range of one tool call, from its arguments or its shell command,
-// and what it searched or opened when `name` is a web tool.
 export function toolTarget(args: any, command: string | null, name: string): { paths: string[]; lines: string | null; web: WebUse | null } {
   const web = webUse(name, args);
   if (command) return { ...shellReads(command), web };
@@ -162,7 +142,6 @@ export function toolTarget(args: any, command: string | null, name: string): { p
   return { paths, lines: range, web };
 }
 
-// Text of a tool result: a string, or the text parts of an array.
 function resultText(content: unknown): string | null {
   if (typeof content === "string") return content;
   if (Array.isArray(content)) return content.map((b) => (typeof b === "string" ? b : typeof b?.text === "string" ? b.text : "")).join("");
@@ -173,18 +152,10 @@ export type ResultSize = { resultChars: number | null; resultLines: number | nul
 
 export const UNKNOWN_SIZE: ResultSize = { resultChars: null, resultLines: null, resultWords: null };
 
-// What a loader reads beyond the session tree. Lines and words of each tool
-// result cost a pass over its text, so only `workflow files` asks for them.
-// `lastTurn` reads only what the session's current state needs, for `wf status --json`:
-// its first turn, the start of its last turn, its last model call on and the tool
-// calls still open. Claude Code honours it; the other harnesses read whole logs.
 export type LoadOptions = { counts?: boolean; lastTurn?: boolean };
 
-// The characters that \s matches.
 const isBlank = (c: number) => c === 32 || (c >= 9 && c <= 13) || (c >= 160 && /\s/.test(String.fromCharCode(c)));
 
-// Where a line's text starts after a line number a read tool added, such as
-// `12→`, `12<tab>` or `00012| `; `start` when the line has none.
 function lineNumberEnd(text: string, start: number, stop: number): number {
   let i = start;
   while (i < stop && isBlank(text.charCodeAt(i))) i++;
@@ -197,9 +168,6 @@ function lineNumberEnd(text: string, start: number, stop: number): number {
   return start;
 }
 
-// Characters, lines and words of a tool result, in one pass over the text.
-// When most lines start with a line number a read tool added, the numbers do
-// not count as words.
 export function textSize(text: string): ResultSize {
   if (!text) return { resultChars: 0, resultLines: 0, resultWords: 0 };
   const end = text.endsWith("\n") ? text.length - 1 : text.length;
@@ -224,14 +192,12 @@ export function textSize(text: string): ResultSize {
   return { resultChars: text.length, resultLines: lines, resultWords: numbered * 2 >= lines ? bodyWords : words };
 }
 
-// Characters of text in a tool result, without building the text.
 function textChars(content: unknown): number | null {
   if (typeof content === "string") return content.length;
   if (Array.isArray(content)) return content.reduce((n, b) => n + (typeof b === "string" ? b.length : typeof b?.text === "string" ? b.text.length : 0), 0);
   return null;
 }
 
-// A tool result's size; lines and words only when `counts` asks for them.
 export function resultSize(content: unknown, counts = false): ResultSize {
   if (!counts) return { ...UNKNOWN_SIZE, resultChars: textChars(content) };
   const text = resultText(content);

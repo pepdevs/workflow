@@ -1,6 +1,3 @@
-// Loads every root session of each harness through the adapters and counts
-// where the model's assumptions break.
-// Usage: node src/check.ts [codex|claude|pi|opencode|grok|copilot ...] [--root <path>]...
 import { ADAPTERS, HARNESS_NAMES, isHarnessName, type HarnessName } from "./harnesses/index.ts";
 import { launchOf, callCount, listCost, rootTurns } from "./facts.ts";
 import type { ModelCall, Session } from "./model.ts";
@@ -75,7 +72,6 @@ export function checkHarness(harness: HarnessName, roots?: string[]): CheckResul
     for (const t of s.threads) {
       if (t.parentId !== null && !t.spawnedByToolCallId) note("subagent threads without spawn link", id);
     }
-    // Commands attribute calls and tools to a root turn by id, so two root turns sharing one double count.
     const rootIds = rootTurns(s).map((t) => t.id);
     if (new Set(rootIds).size < rootIds.length) note("sessions with repeated root turn ids", id);
     for (const t of s.turns) {
@@ -109,7 +105,6 @@ export function checkHarness(harness: HarnessName, roots?: string[]): CheckResul
       if (t.category === "file_read" && !t.paths.length) note("file read tools without path", id);
     }
 
-    // Computed against reported cost, only where every call is priced.
     const computed = s.modelCalls.filter((c) => !c.compaction?.estimated).map(listCost);
     if (s.reportedCostUsd !== null && s.reportedCostUsd > 0 && computed.every((c) => c !== null)) {
       const sum = computed.reduce((a, b) => a + (b ?? 0), 0);

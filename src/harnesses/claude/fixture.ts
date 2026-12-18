@@ -4,10 +4,8 @@ import { skillFromPath } from "../common/logs.ts";
 import { TEXT, redactCommand, redactError, redactJson, skillPath } from "../common/redact.ts";
 import { claudeRoots, readRecords, sessionFiles } from "./logs.ts";
 
-// Keys whose string values are free text, however short.
 const TEXT_KEYS = new Set(["text", "thinking", "signature", "input", "toolUseResult", "aiTitle", "customTitle", "summary", "lastPrompt", "description", "content", "slug"]);
 
-// Prompt text reduced to the markers the adapter reads.
 function redactPrompt(text: string): string {
   const command = /<command-name>\/?([^<]+)<\/command-name>/.exec(text);
   if (command) return `<command-name>/${command[1]}</command-name>`;
@@ -45,8 +43,6 @@ function redactRecord(rec: any): any {
   return r;
 }
 
-// Writes the session, its subagent files and their meta files under outDir,
-// with the project directory renamed and text replaced by placeholders.
 export function cutClaudeFixture(idOrPath: string, outDir: string, roots = claudeRoots()): void {
   for (const [rel, file] of sessionFiles(idOrPath, roots)) {
     let body: string;
@@ -64,7 +60,6 @@ export function cutClaudeFixture(idOrPath: string, outDir: string, roots = claud
   }
 }
 
-// Cut the first two real boundaries and the records needed to identify their model.
 export function cutClaudeJobFixture(jobId: string, sessionId: string, outDir: string): void {
   const source = sessionFiles(sessionId, claudeRoots()).find(([rel]) => rel.endsWith(`${sessionId}.jsonl`));
   if (!source) throw new Error(`no Claude Code transcript for ${sessionId}`);

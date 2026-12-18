@@ -46,7 +46,6 @@ export class ProvenanceCall {
     return Object.entries(this.entries).filter(([, entry]) => {
       const clone = resolve(catalogRoot, entry.path);
       if (!existsSync(clone)) return false;
-      // The directory or one of its parents matches, so dot folders inside a worktree match too.
       const dirs = [cwd];
       while (dirname(dirs.at(-1)!) !== dirs.at(-1)) dirs.push(dirname(dirs.at(-1)!));
       if (entry.worktrees?.some((pattern) => dirs.some((dir) => matchesGlob(dir, resolve(catalogRoot, pattern))))) return true;
@@ -78,14 +77,6 @@ export class ProvenanceCall {
     }
   }
 
-  // The repository a session worked in, as its name without owner or path, from
-  // evidence that outlives the directory: the launch header, the repository the
-  // harness logged at start, then the catalog clone whose worktree or worktree
-  // pattern holds the directory. A directory that still exists falls back to its
-  // Git repository's origin, then its main checkout. Anything else is null, so a
-  // folder name never stands in for a repository. Custom log roots skip Git reads.
-  // A session that started before a rename reports the catalog repository that
-  // held the name then, and a repository another entry includes reports that entry.
   repositoryName(session: Session, readClones: boolean, startedAt: number | null = null): string | null {
     const found = this.nameOf(session, readClones);
     const former = found && startedAt !== null ? Object.entries(this.entries).find(([, entry]) => entry.formerly?.some((f) => f.name === found && startedAt < Date.parse(f.until))) : undefined;
@@ -105,7 +96,6 @@ export class ProvenanceCall {
     if (!existsSync(cwd)) return null;
     const origin = repositoryOfRemote(this.git(cwd, ["remote", "get-url", "origin"]) ?? undefined);
     if (origin) return origin;
-    // A worktree shares the main checkout's Git directory, so it reports that checkout's name.
     const common = this.git(cwd, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
     if (!common) return null;
     return basename(common) === ".git" ? basename(dirname(common)) : basename(common).replace(/\.git$/, "");
@@ -145,9 +135,6 @@ export class ProvenanceCall {
   }
 }
 
-// The repository name in a remote URL (https, ssh or scp form), a local clone's
-// absolute path, or an owner/name pair; null for anything else, such as a redacted placeholder.
-// The name a repository reports: the catalog entry that includes it, or its own.
 export function includedName(name: string, entries: Record<string, RepositoryEntry> = repositoryEntries): string {
   const including = Object.entries(entries).find(([, entry]) => entry.includes?.includes(name));
   return including ? including[0].split("/").at(-1)! : name;

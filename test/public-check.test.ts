@@ -1,4 +1,3 @@
-// Exercise the publication boundary against real, local Git objects, without a remote.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -62,7 +61,6 @@ test("publication audit scans outgoing trees independently of the checkout", () 
     git("checkout", "-q", deleted);
     assert.match(audit(`${deleted}..${unapproved}`).stderr, /unapproved file: unapproved\.txt/);
     const blob = git("hash-object", "-w", "--stdin");
-    // Construct hostile historical trees while the checkout remains clean.
     for (const [mode, oid, path, diagnostic] of [
       ["120000", blob, "link", /resource mode 120000 needs review/],
       ["160000", deleted, "link", /resource mode 160000 needs review/],

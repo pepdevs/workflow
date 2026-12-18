@@ -1,4 +1,3 @@
-// Build a small committed repository that exercises each repository-size boundary.
 import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";

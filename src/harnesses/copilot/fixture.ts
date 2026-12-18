@@ -3,17 +3,12 @@ import { basename, dirname, join } from "node:path";
 import { TEXT, redactCommand, redactError, redactJson, skillPath } from "../common/redact.ts";
 import { SHELLS, copilotRoots, findCopilotSession, readEvents } from "./logs.ts";
 
-// Keys whose string values are free text, however short. Commits and branches
-// name private work, so they go too.
 const TEXT_KEYS = new Set([
   "content", "detailedContent", "transformedContent", "arguments", "result", "message", "error", "summary", "description",
   "agentDescription", "prompt", "intent", "reasoningText", "reasoningOpaque", "encryptedContent", "text", "title", "output",
   "input", "path", "cwd", "gitRoot", "repository", "branch", "headCommit", "baseCommit", "attachments", "summaryContent",
 ]);
 
-// Writes the session under outDir/<session>/ with text replaced by
-// placeholders. Shell commands keep their program for the classifier, and the
-// skill tool keeps the skill it loads.
 export function cutCopilotFixture(idOrPath: string, outDir: string, roots = copilotRoots()): void {
   const file = findCopilotSession(idOrPath, roots);
   const events = readEvents(file);

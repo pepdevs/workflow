@@ -1,5 +1,3 @@
-// Type checks and runs every test, then prints the duration. Above 10 seconds
-// it warns: AGENTS.md rule 8 asks to delete or merge tests before adding more.
 import { spawnSync } from "node:child_process";
 
 const LIMIT_SECONDS = 10;

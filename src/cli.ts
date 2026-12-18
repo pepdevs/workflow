@@ -1,6 +1,4 @@
 #!/usr/bin/env -S NODE_COMPILE_CACHE=${HOME}/.cache/node-compile-cache node
-// CLI over the unified session model: argument parsing and dispatch to src/commands/.
-// Usage: wf help, or node src/cli.ts help. `npm run setup` links `wf` to this file.
 import { ADAPTERS, isHarnessName } from "./harnesses/index.ts";
 import { type QuotaReading, type Session } from "./model.ts";
 import { archiveCommand } from "./commands/archive.ts";
@@ -24,7 +22,6 @@ import { repoCommand } from "./commands/repo.ts";
 import { subscriptionsCommand, weeklySpend } from "./commands/subscriptions.ts";
 import { terminalText } from "./commands/format.ts";
 
-// Pure functions the table tests reach through this entry point.
 export { usd, eur, dur, table, terminalText } from "./commands/format.ts";
 export { getJson } from "./providers/common.ts";
 export { archiveTree } from "./commands/archive.ts";
@@ -48,7 +45,6 @@ export { sessionProvenance } from "./repos/provenance.ts";
 
 const FLAGS = new Set(["d", "m", "c", "p", "s", "n", "a", "w", "i", "k", "r", "e", "x"]);
 
-// Splits `-xVALUE` and `-x VALUE` flags from positional arguments.
 function parseFlags(args: string[]): { words: string[]; flags: Record<string, string> } {
   const words: string[] = [];
   const flags: Record<string, string> = {};
@@ -79,12 +75,10 @@ const ALL_SESSION_COMMANDS: Record<string, (s: Session[], when: Range, recorded:
   subscriptions: subscriptionsCommand,
 };
 
-// Every command name, for the use case check in test/golden.test.ts.
 export const COMMAND_NAMES = ["ls", "status", "route", "models", "usage", "run", "plan", "export", "prompts", "detail", "changes", "web", "repo", ...Object.keys(COMMANDS), ...Object.keys(ALL_SESSION_COMMANDS), "archive"];
 
 export const USAGE = helpText();
 
-// Splits `--root <path>` options from positional arguments.
 export function parseRoots(argv: string[]): { args: string[]; roots: string[] | undefined } {
   const args: string[] = [];
   const roots: string[] = [];
@@ -95,16 +89,11 @@ export function parseRoots(argv: string[]): { args: string[]; roots: string[] | 
   return { args, roots: roots.length ? roots : undefined };
 }
 
-// Records what the providers reported, then passes it on.
 const recorded = (now: number) => (usage: PlanUsage[]) => {
   recordUsage(usage, now);
   return usage;
 };
 
-// Output of one command or the help text. Throws with the help text on bad
-// arguments. `now` sets the end of relative `-d` windows.
-// `usage`, `route` and `models` with implement sessions on default logs read providers
-// and return a promise. Commands with custom log roots read only local files.
 export function run(argv: string[], now = Date.now(), report?: (output: string) => void): string | Promise<string> {
   const { args: parsed, roots } = parseRoots(argv);
   const withSize = parsed.includes("--size") && (parsed[0] === "ls" || parsed[0] === "summary" || parsed[0] === "models");
@@ -188,8 +177,6 @@ export function run(argv: string[], now = Date.now(), report?: (output: string) 
     const { words, flags } = parseFlags(args.slice(1).filter((a) => a !== "--value" && a !== "--json"));
     if (words.length || Object.keys(flags).some((f) => f !== "w") || (asJson && (withValue || flags.w))) throw new Error(commandHelp(command));
     if (asJson) return readUsage(now).then(recorded(now)).then((usage) => usageJson(usage, now));
-    // A weekly window started at most 7 days ago; sessions updated since then hold its calls.
-    // Reading them takes seconds, so the value columns wait for --value.
     return readUsage(now).then(recorded(now)).then((usage) => usageCommand(usage, flags, now, withValue ? weeklySpend(loadAll(undefined, now - 7 * DAY), usage) : null));
   }
   if (command === "status" && base !== null) {
@@ -208,11 +195,9 @@ export function run(argv: string[], now = Date.now(), report?: (output: string) 
     if (words.length || Object.keys(flags).some((f) => f !== "d" && f !== "s")) throw new Error(commandHelp(command));
     for (const v of views) if (args.includes(v)) flags[v.slice(2)] = "";
     const when = flags.d === undefined ? { from: -Infinity, to: Infinity } : parseWhen(flags.d, now);
-    // A billing period starts up to a month before the window.
     const readings = recordedReadings(base === undefined ? READINGS_FILE : `${base}/usage-readings.jsonl`);
     return ALL_SESSION_COMMANDS[command](loadAll(base, when.from - 32 * DAY), when, readings, flags);
   }
-  // `files -a` lists every file; the other one-session commands take no flags.
   const all = command === "files" && args.includes("-a");
   const [, h, sid, ...extra] = all ? args.filter((a) => a !== "-a") : args;
   if (COMMANDS[command] && sid === undefined && extra.length === 0 && h !== undefined && base !== null && !isHarnessName(h)) {
@@ -220,7 +205,6 @@ export function run(argv: string[], now = Date.now(), report?: (output: string) 
     try {
       f = findByPrefix(h, base);
     } catch (error) {
-      // A Remote Control session stuck before its first prompt has no log, only its unit.
       const stopped = command === "stop" ? stopUnlogged(h) : null;
       if (stopped === null) throw error;
       return stopped;
@@ -239,7 +223,6 @@ function show(command: string, session: Session, readClones: boolean, withSize: 
 
 if (import.meta.main) {
   try {
-    // A blank line parts the output from the command that asked for it.
     const output = await run(process.argv.slice(2), Date.now(), (attempt) => console.log(terminalText(`\n${attempt}`)));
     console.log(terminalText(`\n${output}`));
   } catch (e) {

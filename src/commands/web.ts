@@ -1,17 +1,14 @@
-// uc-23: web searches and page reads per harness tool, and whether agents searched again.
 import { WEB_LONG_CHAIN, WEB_REPHRASE_OVERLAP, webBackend } from "../catalog.ts";
 import type { Session, ToolCall, WebUse } from "../model.ts";
 import { ADAPTER_OF, type Range, loadAll, parseWhen } from "./find.ts";
 import { day, pct, table } from "./format.ts";
 
-// Raise when a field changes meaning or goes away; consumers check it before reading.
 export const WEB_SCHEMA = 1;
 
 type WebCall = ToolCall & { web: WebUse };
 
 type Placed = { session: Session; harness: string; call: WebCall; chain: number; position: number };
 
-// Web calls in a row in one thread and turn. Any other tool call by the model ends the chain.
 function chainsOf(s: Session, when: Range): WebCall[][] {
   const chains: WebCall[][] = [];
   const byThread = new Map<string, ToolCall[]>();
@@ -31,7 +28,6 @@ function chainsOf(s: Session, when: Range): WebCall[][] {
 
 const words = (text: string | null) => new Set((text ?? "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1));
 
-// Share of a search's words that an earlier search also used.
 function overlap(query: string | null, previous: string | null): number {
   const a = words(query), b = words(previous);
   if (a.size === 0 || b.size === 0) return 0;
@@ -66,8 +62,6 @@ const median = (ns: number[]) => {
   return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
 };
 
-// Web calls per harness tool, then the chains each search tool started: how often the
-// agent searched again before acting, reworded the same search, or read pages.
 export function webCommand(flags: Record<string, string>, base: string | undefined, now: number): string {
   const when: Range = parseWhen(flags.d ?? "30", now);
   const placed = place(loadAll(base, when.from), when);
@@ -78,7 +72,6 @@ export function webCommand(flags: Record<string, string>, base: string | undefin
     return [ps[0].harness, ps[0].call.name, webBackend(ps[0].harness, ps[0].call.name), String(sessions(ps)), String(ps.length), n("search"), n("open"), n("find"), n("other"), pct(ps.filter((p) => p.call.status === "failed").length, ps.length)];
   });
 
-  // A chain belongs to the tool of its first search; chains without a search stay out.
   const chains = [...groupBy(placed, (p) => String(p.chain)).values()];
   const searched = chains.flatMap((c) => {
     const searches = c.filter((p) => p.call.web.action === "search");
@@ -87,7 +80,6 @@ export function webCommand(flags: Record<string, string>, base: string | undefin
   const chainRows = [...groupBy(searched, (c) => c.owner)].sort((a, b) => b[1].length - a[1].length).map(([, cs]) => {
     const searches = cs.flatMap((c) => c.searches);
     const later = cs.flatMap((c) => c.searches.slice(1).map((p, i) => ({ p, previous: c.searches[i], earlier: c.searches.slice(0, i + 1) })));
-    // A search that started before the one before it returned ran beside it, as Claude Code batches them.
     const parallel = later.filter(({ p, previous }) => previous.call.endedAt !== null && p.call.startedAt! < previous.call.endedAt);
     const again = later.filter((x) => !parallel.includes(x));
     const reworded = again.filter(({ p, earlier }) => earlier.some((e) => overlap(p.call.web.target, e.call.web.target) >= WEB_REPHRASE_OVERLAP));
@@ -112,7 +104,6 @@ export function webCommand(flags: Record<string, string>, base: string | undefin
   ].join("\n");
 }
 
-// Every web call in the range with its chain, for a benchmark that replays real queries.
 export function webJson(flags: Record<string, string>, base: string | undefined, now: number): string {
   const when: Range = parseWhen(flags.d ?? "30", now);
   const placed = place(loadAll(base, when.from), when).sort((a, b) => a.call.startedAt! - b.call.startedAt! || a.chain - b.chain || a.position - b.position);

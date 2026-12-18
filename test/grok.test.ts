@@ -88,7 +88,7 @@ test("Grok Build joins children once across resumes and log roots", () => {
     cpSync("test/fixtures/grok", `${root}/archive`, { recursive: true });
     const roots = [`${root}/live`, `${root}/archive`];
     const listed = ADAPTERS.grok.list(roots);
-    assert.equal(listed.length, 2); // the golden session first, then the wf run session
+    assert.equal(listed.length, 2);
     const parent = ADAPTERS.grok.load(listed[0].ref, roots);
     assert.equal(parent.threads.length, 29);
     assert.equal(parent.incidents.filter((i) => i.kind === "incomplete child coverage").length, 25);
@@ -116,7 +116,6 @@ test("Grok Build joins children once across resumes and log roots", () => {
     assert.equal(standalone.modelCalls.length, 3);
     assert.equal(standalone.toolCalls.length, 102);
 
-    // A missing predecessor still leaves its inherited usage available in the resumed child.
     for (const dir of roots) rmSync(`${dir}/%2Ffixture%2Fproject/fixture-52f2d43f917c`, { recursive: true });
     ADAPTERS.grok.list(roots);
     const missingSource = ADAPTERS.grok.load(listed[0].ref, roots);
@@ -125,10 +124,9 @@ test("Grok Build joins children once across resumes and log roots", () => {
     assert.equal(missingSource.reportedCostUsd, parent.reportedCostUsd);
     assert.equal(missingSource.incidents.length, 26);
 
-    // Summary ancestry alone cannot hide a child whose spawning parent is unavailable.
     for (const dir of roots) rmSync(`${dir}/${listed[0].ref}`, { recursive: true });
     const unlinked = ADAPTERS.grok.list(roots);
-    assert.equal(unlinked.length, 3); // two orphaned children and the wf run session
+    assert.equal(unlinked.length, 3);
     assert.ok(unlinked.some((s) => s.id === resumedId));
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -148,7 +146,7 @@ test("wf archive preserves a Grok Build root and its subagents", () => {
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /grok\s+([1-9]\d*)\s+\1\s+0/);
     const listed = ADAPTERS.grok.list([live]);
-    assert.equal(listed.length, 2); // the golden session first, then the wf run session
+    assert.equal(listed.length, 2);
     const fromLive = ADAPTERS.grok.load(listed[0].ref, [live]);
     const fromArchive = ADAPTERS.grok.load(listed[0].ref, [join(archive, "grok")]);
     assert.ok(fromLive.threads.length > 1);

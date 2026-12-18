@@ -1,5 +1,3 @@
-// Pi logs: ~/.pi/agent/sessions/--<cwd>--/<timestamp>_<session>.jsonl.
-// One assistant record is one model call; Pi has no subagents.
 import { readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, sep } from "node:path";
@@ -13,7 +11,6 @@ export const isPiLog = (rel: string) => rel.endsWith(".jsonl") && rel.split(sep)
 
 const piIndex = cachedByRoots((roots) => unionFiles(roots, isPiLog));
 
-// Files are named <start time>_<session id>.jsonl.
 export function listPi(roots = piRoots()): SessionRef[] {
   return [...piIndex(roots, true).values()]
     .sort()
@@ -132,7 +129,6 @@ export function loadPi(idOrPath: string, roots = piRoots(), { counts = false }: 
       }
       if (turn) {
         turn.endedAt = at;
-        // A reply that asks for tools leaves the turn open until a later reply ends it.
         turn.outcome = m.stopReason === "aborted" ? "interrupted" : m.stopReason === "error" ? "error" : m.stopReason === "toolUse" ? "unknown" : "completed";
       }
       for (const b of m.content ?? []) {

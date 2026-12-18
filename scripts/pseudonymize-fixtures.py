@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Pseudonymize fixture identities and move their timeline to a canonical epoch."""
 from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
@@ -33,7 +32,7 @@ def temporal(key: str) -> bool:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description='Pseudonymize fixture identities and move their timeline to a canonical epoch.')
     parser.add_argument('root', type=Path, help='Candidate checkout; original inputs must remain available separately')
     args = parser.parse_args()
     root = args.root.resolve()
@@ -88,7 +87,6 @@ def main() -> None:
         elif '_' in identity:
             prefix, tail = identity.split('_', 1); mapping[identity] = prefix + '_' + digest[:len(tail)]
         else: mapping[identity] = digest[:len(identity)]
-    # CLI selectors can abbreviate UUIDs; update only unambiguous original prefixes.
     for width in [8, 7]:
         prefixes = {}
         for identity, replacement in list(mapping.items()):
@@ -146,14 +144,12 @@ def main() -> None:
                         database.execute(f'UPDATE "{table}" SET {assignments} WHERE rowid=?', [*values, row[0]])
                 database.commit(); database.execute('VACUUM')
         else:
-            # Keep record lengths/formatting: some adapters interpolate missing times by byte offsets.
             file.write_text(text(file.read_text()))
 
     for base in fixture_roots:
         for path in sorted(base.rglob('*'), key=lambda p: len(p.parts), reverse=True):
             renamed = text(path.name)
             if renamed != path.name: path.rename(path.with_name(renamed))
-    # Calendar directory components encode dates too, even without ISO punctuation.
     for base in fixture_roots:
         for day in sorted((path for path in base.rglob("*") if path.is_dir()), key=lambda path: len(path.parts), reverse=True):
             year, month, date = day.parts[-3:]
@@ -164,7 +160,6 @@ def main() -> None:
             day.rename(target)
         for directory in sorted((path for path in base.rglob("*") if path.is_dir()), key=lambda path: len(path.parts), reverse=True):
             if not any(directory.iterdir()): directory.rmdir()
-    # Selectors refer to those same records; expected output is regenerated separately.
     file = root / 'docs/use-cases.md'
     file.write_text(text(file.read_text()))
     for file in (root / 'test').glob('*.ts'):

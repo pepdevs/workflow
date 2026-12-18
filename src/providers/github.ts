@@ -1,4 +1,3 @@
-// Read PR evaluation comments through the operator's gh login.
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
@@ -46,7 +45,6 @@ function parseEvaluation(body: unknown, createdAt: unknown, pullRequest: string)
   }
 }
 
-// A failed page makes the whole read unavailable. Partial counts would look complete.
 export async function readGithubEvaluations(urls: string[], runner: Runner = ghGraphql): Promise<Evaluation[]> {
   const deadline = Date.now() + 30_000;
   let pending: Pull[] = [...new Set(urls)].map((url) => {

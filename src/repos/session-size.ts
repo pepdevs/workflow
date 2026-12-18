@@ -2,7 +2,6 @@ import type { Session } from "../model.ts";
 import { measureRepository } from "./index.ts";
 import { ProvenanceCall, type Provenance } from "./provenance.ts";
 
-// Instructions were docs before they had a category, so the size keeps them.
 const INCLUDED = new Set(["code", "test", "docs", "instructions"] as const);
 
 export type SessionSize = { provenance: Provenance; tokens: number | null; gitMs: number; tokenMs: number };

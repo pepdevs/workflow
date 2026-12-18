@@ -1,4 +1,3 @@
-// uc-12: launch a skill in a fresh headless session of any harness and model.
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
@@ -8,12 +7,8 @@ import { type Session } from "../model.ts";
 import { dur, tok, usd } from "./format.ts";
 import { type LaunchInfo, callCost, launchHeader, peakContext, rootTurns, skillLine, sum } from "../facts.ts";
 
-// Variables a harness sets for the tools it runs, naming its own session.
 const SESSION_VARS = ["GROK_SESSION_ID", "OPENCODE_PID", "PI_SESSION_FILE", "CODEX_THREAD_ID", "CLAUDE_CODE_SESSION_ID"] as const;
 
-// The session that runs `wf run`, from the environment its harness gave it.
-// `wf run` removes these variables for the harness it launches, so only the
-// launching harness has set one; an outer harness's variable counts last.
 export function parentFromEnv(env: Record<string, string | undefined>, openCodeSession: (pid: number) => string | null): LaunchInfo["parent"] {
   if (env.GROK_SESSION_ID) return { harness: "grok", id: env.GROK_SESSION_ID };
   if (env.OPENCODE_PID) {
@@ -28,19 +23,13 @@ export function parentFromEnv(env: Record<string, string | undefined>, openCodeS
 
 const RUN_BUFFER = 256 * 1024 * 1024;
 
-// How long `wf run --remote-control` waits for the session to log its first
-// prompt, then for Remote Control to connect.
 const REMOTE_LOG_WAIT_MS = 60_000;
 const REMOTE_URL_WAIT_MS = 30_000;
 const POLL_MS = 250;
 const sleep = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
-// Variables a remote session must not inherit: a harness's own session, and a
-// token login, which Remote Control refuses, in place of the stored login.
 const REMOTE_DROPPED = /^(CLAUDECODE|CLAUDE_CODE_.*|ANTHROPIC_API_KEY|ANTHROPIC_AUTH_TOKEN|OPENCODE|GROK_SESSION_ID|OPENCODE_PID|PI_SESSION_FILE|CODEX_THREAD_ID)$/;
 
-// `--add-dir` folders must exist, and only a harness that takes them accepts the flag.
-// A relative folder counts from the directory `wf run` was started in.
 export function parseAddDirs(values: string[]): string[] {
   const dirs = values.map((v) => resolve(v));
   for (const d of dirs) if (!statSync(d, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`--add-dir ${d} is not a directory`);
@@ -56,8 +45,6 @@ function checkAddDirs(harness: HarnessName, addDirs: string[]) {
 
 export type RemoteRun = { name: string; maxSeconds: number | null };
 
-// `--remote-control` takes `--name` and an optional `--max-runtime` in seconds,
-// and replaces `--write` and the done checks.
 export function parseRemoteRun(options: Record<string, string>, remote: boolean, write: boolean): RemoteRun | null {
   if (!remote) {
     if (options.name !== undefined || options["max-runtime"] !== undefined) throw new Error("--name and --max-runtime go with --remote-control");
@@ -95,8 +82,6 @@ function checkDone(check: RunCompletion["check"], cwd: string): boolean {
   return spawnSync("sh", ["-c", check.value], { cwd, stdio: "ignore" }).status === 0;
 }
 
-// Keep only a repository path. Remote usernames, passwords and hosts stay out
-// of the prompt and its harness log.
 export function repoFromRemote(remote: string): string | null {
   let path: string;
   if (/^https?:\/\//.test(remote) || /^ssh:\/\//.test(remote)) {
@@ -128,8 +113,6 @@ export function gitLaunchInfo(cwd: string): Pick<LaunchInfo, "repo" | "commit"> 
   return { ...(repo ? { repo } : {}), ...(commit ? { commit } : {}) };
 }
 
-// Runs fresh sessions until the done check passes or the attempt limit is reached.
-// Each harness keeps its logs for later commands.
 export function runCommand(harness: HarnessName, model: string, flags: Record<string, string>, write: boolean, plan: string | null = null, completion: RunCompletion | null = null, report?: (output: string) => void, remote: RemoteRun | null = null, addDirs: string[] = []): string {
   if (!flags.i) throw new Error("wf run needs -i <file> with the task");
   checkAddDirs(harness, addDirs);
@@ -164,11 +147,6 @@ export function runCommand(harness: HarnessName, model: string, flags: Record<st
   return [...outputs, `Done check failed after ${completion.maxAttempts} attempts.`].join("\n\n");
 }
 
-// Starts a session with Remote Control in its own user unit and returns once
-// its log holds its first prompt, with its id and Remote Control URL. The
-// session runs on after `wf run` exits; `wf stop` ends it. The operator reads
-// the prompt on the phone, so the launch facts go to a launch record and the
-// prompt starts with the task.
 function startRemote(harness: HarnessName, model: string, flags: Record<string, string>, plan: string | null, parent: LaunchInfo["parent"], cwd: string, task: string, run: RemoteRun, addDirs: string[]): { failed: boolean; output: string } {
   const remote = ADAPTERS[harness].remote;
   if (!remote) throw new Error(`wf run --remote-control starts ${HARNESS_WITH_REMOTE.join(", ")} sessions only`);
@@ -177,7 +155,6 @@ function startRemote(harness: HarnessName, model: string, flags: Record<string, 
   const unit = unitOf(id);
   writeLaunchRecord(harness, id, { skill: flags.k ?? flags.r ?? null, parent, plan, ...gitLaunchInfo(cwd) });
   const prompt = `${flags.k ? `${skillLine(flags.k)}\n\n` : ""}${task}`;
-  // systemd takes only names a shell could export.
   const env = Object.fromEntries(Object.entries(process.env).filter((e): e is [string, string] => e[1] !== undefined && /^[A-Za-z_]\w*$/.test(e[0]) && !REMOTE_DROPPED.test(e[0])));
   const { command, args } = remote.launch({ model, prompt, effort: flags.e ?? null, name: run.name, id, unit, cwd, env, maxSeconds: run.maxSeconds, addDirs });
   const r = spawnSync(command, args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
@@ -219,7 +196,6 @@ function startRemote(harness: HarnessName, model: string, flags: Record<string, 
 const HARNESS_WITH_REMOTE = (Object.keys(ADAPTERS) as HarnessName[]).filter((h) => ADAPTERS[h].remote);
 
 function runAttempt(harness: HarnessName, model: string, flags: Record<string, string>, write: boolean, plan: string | null, parent: LaunchInfo["parent"], cwd: string, env: NodeJS.ProcessEnv, task: string, addDirs: string[]): { id: string | null; failed: boolean; output: string } {
-  // -r records a role, such as implement, that has no installed skill to load.
   const header = launchHeader({ skill: flags.k ?? flags.r ?? null, parent, plan, ...gitLaunchInfo(cwd) });
   const prompt = `${header}\n${flags.k ? `${skillLine(flags.k)}\n\n` : ""}${task}`;
   const { command, args } = ADAPTERS[harness].launch({ model, prompt, write, effort: flags.e ?? null, addDirs });

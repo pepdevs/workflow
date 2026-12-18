@@ -91,11 +91,50 @@ its companions from [pepdevs/skills](https://github.com/pepdevs/skills):
 npx --yes skills@1.7.2 add pepdevs/workflow --skill delegate --agent codex --global --copy --yes
 ```
 
+## Code
+
+| Path | Owns |
+| --- | --- |
+| `src/cli.ts` | Argument parsing, dispatch, and the entry points tests import |
+| `src/commands/` | One file per use case, help and shared formatting |
+| `src/harnesses/` | One folder per agent: its logs, credentials, processes, launch commands and fixture cutter. `index.ts` is the only way in; `common/` holds the archive, redaction, process and launch helpers |
+| `src/providers/` | Provider usage and GitHub reads, and the readings kept on disk |
+| `src/repos/` | Local Git trees: repository identity, categories, token and size counts, merged changes |
+| `src/model.ts`, `src/facts.ts` | The session tree and the facts derived from it |
+| `src/catalog.ts` | Local catalog overrides, bundled defaults from `data/`, shared classifications |
+| `src/check.ts` | `npm run check:real`: loads live sessions and counts where the model breaks |
+| `data/` | Public prices, thresholds, web tool backends and neutral defaults |
+| `test/` | Golden, adapter, guard and table tests. `config/`, `archive/` and `invented/` hold invented inputs, `fixtures/`, `fixture-variants/` and `job-fixtures/` redacted logs, `golden/` the expected output |
+| `scripts/` | Check, setup, fixture cutting and pseudonymization, README images, the public audit |
+| `skills/delegate/` | The agent skill that drives `wf` |
+| `export-allowlist.json` | Every published file, its mode and binary fingerprints |
+
+A command runs in four steps: `src/cli.ts` picks one function in `src/commands/`; that function
+loads sessions through `src/harnesses/index.ts`; facts and catalogs add costs, routes, thresholds
+and plans, and `src/providers/` adds provider usage; the command prints text or JSON.
+
+| Harness | Live logs |
+| --- | --- |
+| Claude Code | `~/.claude/projects/<project>/<session>.jsonl`, subagents in `<session>/subagents/` |
+| Codex | `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`; a subagent's file names its parent thread |
+| Copilot | `~/.copilot/session-state/<session>/events.jsonl`, subagent events in the same file |
+| Grok Build | `~/.grok/sessions/`, one folder per session under its URL-encoded working directory |
+| OpenCode | `~/.local/share/opencode/opencode.db`, opened read-only |
+| Pi | `~/.pi/agent/sessions/--<cwd>--/<start time>_<session>.jsonl` |
+
+- New behaviour starts as a use case in `docs/use-cases.md` and a command file. Agent formats stay
+  in their harness folder, external reads in `src/providers/`, operator data in local catalogs. A
+  new top-level file or public resource gets an entry in `export-allowlist.json`.
+- Each JSON document carries a `schema` number, such as `EXPORT_SCHEMA`. Raise it when a field
+  changes meaning or goes away; consumers check it before reading.
+- `scripts/test-config.ts` points `WORKFLOW_CONFIG_DIR` and `WORKFLOW_ARCHIVE` at `test/config/`
+  and `test/archive/`, so tests never read the operator's catalogs or archive.
+
 ## More
 
 - [Use cases](docs/use-cases.md): each question, the command that answers it, and its output.
 - [Configuration](docs/configuration.md): prices, plans, routes and repositories.
 - [Fixtures](docs/fixtures.md): how the test logs were redacted.
-- [SYSTEM.md](SYSTEM.md) maps the code. [AGENTS.md](AGENTS.md) holds the editing rules.
+- [AGENTS.md](AGENTS.md) holds the editing rules.
 
 [MIT](LICENSE)

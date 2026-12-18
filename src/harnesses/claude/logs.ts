@@ -1,5 +1,3 @@
-// Claude Code logs: ~/.claude/projects/<project>/<session>.jsonl, with
-// subagents in <session>/subagents/agent-<id>.jsonl and agent-<id>.meta.json.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, sep } from "node:path";
@@ -14,7 +12,6 @@ export const isClaudeLog = (rel: string) => rel.endsWith(".jsonl") || rel.endsWi
 
 const claudeIndex = cachedByRoots((roots) => unionFiles(roots, isClaudeLog));
 
-// Job ids are aliases for the transcript named by state.json.
 export function findClaudeJobs(prefix: string, roots?: string[]): string[] {
   const dirs = roots ? roots.map((root) => join(root, "jobs")) : [CLAUDE_JOBS];
   return dirs.flatMap((dir) => existsSync(dir) ? readdirSync(dir, { withFileTypes: true })
@@ -28,7 +25,6 @@ export function findClaudeJobs(prefix: string, roots?: string[]): string[] {
     }) : []);
 }
 
-// Root session files sit directly in a project directory.
 export function listClaude(roots = claudeRoots()): SessionRef[] {
   return [...claudeIndex(roots, true)]
     .filter(([rel]) => rel.split(sep).length === 2 && rel.endsWith(".jsonl"))
@@ -36,8 +32,6 @@ export function listClaude(roots = claudeRoots()): SessionRef[] {
     .sort((a, b) => a.ref.localeCompare(b.ref));
 }
 
-// A Remote Control session's live log so far: whether it logged a prompt,
-// and the URL its bridge_status record names once Remote Control connected.
 export function claudeRemoteState(id: string, live = CLAUDE_LIVE): { logged: boolean; url: string | null } {
   let projects: string[] = [];
   try {
@@ -45,7 +39,6 @@ export function claudeRemoteState(id: string, live = CLAUDE_LIVE): { logged: boo
   } catch {}
   const file = projects.map((p) => join(live, p, `${id}.jsonl`)).find((f) => existsSync(f));
   if (!file) return { logged: false, url: null };
-  // A live log can end in a line still being written.
   const records = readFileSync(file, "utf8").split("\n").flatMap((l) => {
     try {
       return l.trim() ? [JSON.parse(l)] : [];
@@ -57,7 +50,6 @@ export function claudeRemoteState(id: string, live = CLAUDE_LIVE): { logged: boo
   return { logged: records.some((r) => r?.type === "user"), url: bridge?.url ?? null };
 }
 
-// The root file's path relative to its root, e.g. <project>/<session>.jsonl.
 function findClaudeSession(idOrPath: string, roots: string[]): string {
   for (const [rel, file] of claudeIndex(roots)) {
     if (file === idOrPath || (rel.split(sep).length === 2 && basename(rel) === `${idOrPath}.jsonl`)) return rel;
@@ -65,7 +57,6 @@ function findClaudeSession(idOrPath: string, roots: string[]): string {
   throw new Error(`no Claude Code session matches ${idOrPath}`);
 }
 
-// Root and subagent files of one session: [relative path, file].
 export function sessionFiles(idOrPath: string, roots: string[]): [string, string][] {
   const index = claudeIndex(roots);
   const rootRel = findClaudeSession(idOrPath, roots);
@@ -73,8 +64,6 @@ export function sessionFiles(idOrPath: string, roots: string[]): [string, string
   return [[rootRel, index.get(rootRel)!], ...[...index].filter(([rel]) => rel.startsWith(subPrefix)).sort()];
 }
 
-// Claude Code can append earlier records to a live session again with their uuids,
-// so a repeated uuid is read once.
 export function readRecords(file: string): any[] {
   return parseRecords(readFileSync(file, "utf8"), new Set());
 }
@@ -87,14 +76,10 @@ function parseRecords(text: string, seen: Set<string>): any[] {
     .filter((r) => typeof r.uuid !== "string" || (!seen.has(r.uuid) && seen.add(r.uuid)));
 }
 
-// A typed prompt starts a root turn: a timestamped user record with text content.
 const startsRootTurn = (r: any) =>
   r.type === "user" && r.timestamp && typeof r.message?.content === "string" && !r.isMeta && !r.message.content.startsWith("<local-command");
-// A subagent's first timestamped user record starts its turn.
 const startsSubagentTurn = (r: any) => r.type === "user" && Boolean(r.timestamp);
 
-// Bytes that mark records without parsing them. A string inside a record escapes
-// its quotes, so these match only the record's own keys.
 const TURN_START = Buffer.from('"role":"user","content":"');
 const USER = Buffer.from('"type":"user","message":{"role":"user"');
 const USER_BLOCKS = Buffer.from('"type":"user","message":{"role":"user","content":[');
@@ -103,19 +88,16 @@ const TIMESTAMP = Buffer.from('"timestamp":"');
 const TOOL_USE = Buffer.from('{"type":"tool_use","id":"');
 const TOOL_USE_ID = Buffer.from('"tool_use_id":"');
 const ENVELOPE = Buffer.from('{"parentUuid":');
-// Record types and the message role sit in a record's first kilobytes.
 const HEAD_BYTES = 2048;
 
 const isEnvelope = (buf: Buffer, start: number) => buf.compare(ENVELOPE, 0, ENVELOPE.length, start, start + ENVELOPE.length) === 0;
 const holds = (buf: Buffer, start: number, end: number, needle: Buffer) => buf.subarray(start, Math.min(end, start + HEAD_BYTES)).indexOf(needle) >= 0;
 
-// A record's own timestamp follows its message, so it is the line's last.
 function lineAt(buf: Buffer, start: number, end: number): number | null {
   const at = buf.lastIndexOf(TIMESTAMP, end - TIMESTAMP.length);
   return at < start ? null : Date.parse(buf.toString("latin1", at + TIMESTAMP.length, buf.indexOf(34, at + TIMESTAMP.length)));
 }
 
-// Each line of `buf` from the end, until `visit` returns true.
 function eachLineBack(buf: Buffer, before: number, visit: (start: number, end: number) => boolean | void): void {
   for (let end = before; end > 0; ) {
     const start = buf.lastIndexOf(10, end - 1) + 1;
@@ -124,8 +106,6 @@ function eachLineBack(buf: Buffer, before: number, visit: (start: number, end: n
   }
 }
 
-// The lines in [from, to) of tool calls that no later user record there answers.
-// Session records start with parentUuid; API request copies, which repeat tool calls, do not.
 function openToolLines(buf: Buffer, from: number, to: number): [number, number][] {
   const calls = new Map<string, [number, number]>();
   const answers = new Map<string, number>();
@@ -139,20 +119,15 @@ function openToolLines(buf: Buffer, from: number, to: number): [number, number][
     if (end < 0 || end > to) end = to;
     const line = buf.subarray(start, end);
     if (isEnvelope(buf, start)) {
-      // A call keeps its first line; an answer counts at its last.
       if (holds(buf, start, end, USER_BLOCKS)) ids(line, TOOL_USE_ID, (id) => answers.set(id, start));
       else if (holds(buf, start, end, ASSISTANT)) ids(line, TOOL_USE, (id) => calls.has(id) || calls.set(id, [start, end]));
     }
     start = end + 1;
   }
-  // An answer written before its call leaves the call open, as the loader reads it.
   const lines = [...calls].filter(([id, [start]]) => !(answers.get(id)! > start)).map(([, line]) => line);
   return [...new Map(lines.map((l) => [l[0], l])).values()].sort((a, b) => a[0] - b[0]);
 }
 
-// Where the records of a log's last model call start: after the user record
-// before its last assistant record, then back to the first record older than any
-// after it, since Claude Code writes some records out of time order.
 function lastCallStart(buf: Buffer): number {
   let seenAssistant = false;
   let cut = 0;
@@ -174,9 +149,6 @@ function lastCallStart(buf: Buffer): number {
   return cut;
 }
 
-// The root log's last turn: where the scan back from the end met the first record
-// older than the latest turn start, and where the last turn start in the file ends.
-// Queued prompts and compaction summaries are written out of time order.
 function lastTurnRange(buf: Buffer): [number, number] | null {
   let latest: number | null = null;
   let lastEnd: number | null = null;
@@ -194,9 +166,6 @@ function lastTurnRange(buf: Buffer): [number, number] | null {
   return lastEnd === null ? null : [from, lastEnd];
 }
 
-// The records a log's current state needs: those up to its first turn start, which
-// name the folder and the launch, the root's last turn start, and the records of its
-// last model call on. Between them only the calls of tools still open.
 function stateRecords(file: string, root: boolean): any[] {
   const buf = readFileSync(file);
   const turn = root ? lastTurnRange(buf) : [0, 0];
@@ -209,7 +178,6 @@ function stateRecords(file: string, root: boolean): any[] {
     found = end > head && startsTurn(JSON.parse(buf.toString("utf8", head, end)));
     head = end + 1;
   }
-  // Ranges to parse, merged where they touch.
   const ranges: [number, number][] = [];
   for (const [from, to] of [[0, head], turn, [lastCallStart(buf), buf.length]].sort((a, b) => a[0] - b[0])) {
     const prev = ranges.at(-1);
@@ -227,7 +195,6 @@ function stateRecords(file: string, root: boolean): any[] {
   return records;
 }
 
-// Claude Code injects a slash-invoked skill's body as a meta message starting with this.
 const SKILL_BODY = "Base directory for this skill:";
 
 export function loadClaude(idOrPath: string, roots = claudeRoots(), { counts = false, lastTurn = false }: LoadOptions = {}): Session {
@@ -273,7 +240,6 @@ export function loadClaude(idOrPath: string, roots = claudeRoots(), { counts = f
       if (!isSubagent && !session.startGit && at !== null) {
         session.startGit = { ...(typeof r.gitBranch === "string" ? { branch: r.gitBranch } : {}), at };
       }
-      // A detached worktree logs HEAD, which names no branch.
       if (!isSubagent && typeof r.gitBranch === "string" && r.gitBranch && r.gitBranch !== "HEAD") {
         session.branches ??= [];
         if (!session.branches.includes(r.gitBranch)) session.branches.push(r.gitBranch);
@@ -316,14 +282,10 @@ export function loadClaude(idOrPath: string, roots = claudeRoots(), { counts = f
         if (startsTurn) {
           if (!isSubagent) session.result = null;
           const text = typeof content === "string" ? content : content.map((b: any) => b.text ?? "").join("\n");
-          // Queued prompts are written out of time order, so never end a turn before it started.
           if (turn && turn.endedAt === null) turn.endedAt = Math.max(turn.startedAt, boundary ?? turn.startedAt);
           turn = {
-            // A promptId can span several typed prompts, and subagent records repeat the
-            // parent's, so a turn takes its record's uuid, scoped to a subagent's thread.
             id: isSubagent ? `${threadId}:${r.uuid}` : r.uuid,
             threadId,
-            // Claude Code writes its compaction summary as a user record; the operator typed none of it.
             trigger: isSubagent ? "agent_message" : r.isCompactSummary ? "notification" : turnTriggerFromText(text),
             promptText: text.replace(/<\/?command-[a-z]+>/g, " ").trim(),
             startedAt: at,
@@ -331,8 +293,6 @@ export function loadClaude(idOrPath: string, roots = claudeRoots(), { counts = f
             outcome: "unknown",
           };
           session.turns.push(turn);
-          // A slash command is a skill only when the skill's body follows it;
-          // built-in commands such as /model and /clear bring none.
           pendingCommand = /<command-name>\/?([^<]+)<\/command-name>/.exec(text)?.[1] ?? null;
         } else if (r.isMeta && pendingCommand && turn) {
           const text = typeof content === "string" ? content : (content ?? []).map((b: any) => b.text ?? "").join("\n");
@@ -403,7 +363,6 @@ export function loadClaude(idOrPath: string, roots = claudeRoots(), { counts = f
           calls.set(m.id, call);
           session.modelCalls.push(call);
         }
-        // The last record of a message carries the final usage.
         const u = m.usage ?? {};
         call.endedAt = at;
         call.stopReason = m.stop_reason ?? call.stopReason;
@@ -443,8 +402,6 @@ export function loadClaude(idOrPath: string, roots = claudeRoots(), { counts = f
           if (skillFile) session.skills.push({ turnId: turn?.id ?? null, threadId, skill: skillFile, mechanism: "file_read" });
         }
       } else if (r.type === "system" && r.subtype === "turn_duration") {
-        // A prompt typed while the agent works is queued, so this record can
-        // arrive after the next turn started. It closes the latest turn that began before it.
         const closed = session.turns.filter((t) => t.threadId === threadId && t.startedAt <= at).at(-1);
         if (closed) {
           closed.endedAt = at;
