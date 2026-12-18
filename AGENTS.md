@@ -1,7 +1,7 @@
 # Agent rules
 
 Workflow reads local agent logs, derives a session model, and launches, lists, and stops sessions.
-`SYSTEM.md` maps the code; these rules state their reason and when to revisit them.
+`README.md` maps the code; these rules state their reason and when to revisit them.
 
 1. Read harness logs, processes, commands, and credentials only in `src/harnesses/`, one folder per harness, so each format change has one owner. `test/guards.test.ts` enforces this.
 2. Derive results from logs and the archive on each run, so adapter fixes correct existing data. Revisit when `npm run check:real` read time exceeds 60 seconds.

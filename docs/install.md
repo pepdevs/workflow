@@ -7,7 +7,7 @@ Use Node.js 24 or newer, npm, and Git:
 ```sh
 git clone https://github.com/pepdevs/workflow.git
 cd workflow
-npm ci
+npm ci --omit=dev
 npm run setup
 wf help
 ```
@@ -80,14 +80,16 @@ own operating-system service configuration when needed.
 ## Verify and develop
 
 ```sh
+npm ci
 npm run check
 npm run golden:update
 ```
 
-`check` runs the public file audit, type checks, and the adapter, table, guard, and golden fixtures.
-Tests force `test/config/` so they never consume your local catalogs. The fixture suite reads no
-live logs, launches no model, and makes no credentialed provider calls. Python 3.10 or newer is
-required for the public audit. The pre-push hook runs the same check.
+`npm ci` installs the check tools, among them `@pepdevs/baseline` from a private repository. `check`
+runs the public file audit, type checks, `baseline check`, and the adapter, table, guard, and golden
+fixtures. Tests force `test/config/` so they never consume your local catalogs. The fixture suite
+reads no live logs, launches no model, and makes no credentialed provider calls. Python 3.10 or
+newer is required for the public audit. The pre-push hook runs the same check.
 
 `npm run check:real` archives and loads your real local sessions. It can read gigabytes and writes
 the archive; run it deliberately after adapter or catalog changes. Keep its detailed session
@@ -96,5 +98,5 @@ are separate from loader failures.
 
 [Fixture documentation](fixtures.md) explains the explicit source map, redaction,
 pseudonymization, shifted timeline, and semantic comparison. [Public export](public-export.md)
-explains the approved allowlist and its audit. [SYSTEM.md](../SYSTEM.md) maps the code;
+explains the approved allowlist and its audit. The [README](../README.md#code) maps the code;
 [AGENTS.md](../AGENTS.md) defines editing rules.
