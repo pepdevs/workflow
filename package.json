@@ -14,6 +14,7 @@
     "showcase": "node --import ./scripts/test-config.ts scripts/showcase.ts"
   },
   "devDependencies": {
+    "@pepdevs/baseline": "github:pepdevs/baseline#v0.6.0",
     "@types/node": "^26.6.11",
     "typescript": "^7.0.2"
   },
