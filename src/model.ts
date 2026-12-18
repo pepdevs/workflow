@@ -157,6 +157,9 @@ export type Session = {
   // for a harness that logs the branch on each record.
   branches?: string[];
   harnessVersion: string | null;
+  // The context window in tokens the log names for the root thread's model, the
+  // latest when it changes; absent when the log names none.
+  contextLimit?: number | null;
   threads: Thread[];
   turns: Turn[];
   modelCalls: ModelCall[];

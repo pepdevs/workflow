@@ -113,6 +113,22 @@ What did I ask agents, session by session, in a form another tool can keep? `wf 
 wf prompts -d 2002-02-14..2002-03-15
 ```
 
+## uc-25 One session over time as JSON
+
+What happened inside each session, turn by turn and tool by tool, in a form a tool that draws one session over time can keep? `wf detail` prints one JSON document with the sessions `wf prompts` selects for the range, each whole. `schema` rises when a field changes meaning or goes away, and `range` gives the window's bounds, with `null` for an open end. Times are ISO 8601 in UTC, as in `wf prompts`.
+
+- Each session has `session` (`<harness>:<id>`, as `wf prompts` prints it), `harness`, `startedAt`, `effort` (the effort most root-thread calls used, or `null` when the log names none) and `contextLimit` (the context window in tokens the log names for the root thread's model: Codex and Grok Build log one; otherwise `null`).
+- `turns` lists the root turns in order. Each has `index` (from 1, as `wf turns` numbers them), `id` (the `turn` of `wf prompts`, so a prompt joins its turn), `trigger` (`prompt`, `command`, `notification` or `agent_message`), `startedAt`, `endedAt`, `outcome`, `costUsd` and `unpricedCalls`, as `wf prompts` derives a prompt's cost: the turn's calls and those of the subagents it spawned, each call in one turn.
+- `subagents` lists each subagent thread, nested ones included: `id`, `type` (the agent type the harness logged, or `null`), `model` (the model with most calls in the thread), `startedAt` and `endedAt` (its first and last event), `costUsd` and `unpricedCalls` of its own calls, and `turn`: the index of the root turn whose tool call started it, through its parent subagent when nested, or else the latest root turn started by its first event.
+- `tools` lists every tool call of the root thread and of subagents in order of start: `startedAt`, `durationMs` (`null` while open), `category`, `name`, `failed`, `thread` (`main`, or the subagent's `id`) and `turn`: the root turn's index, the turn that started the subagent for a subagent's call, or `null` outside any turn.
+- `context` lists the root thread's context after each model call: `at` and `tokens` (uncached input, cache read and cache write). A Grok Build or Copilot turn aggregate gives its one observation.
+- `compactions` lists the root thread's compactions: `at`, `trigger`, `before` and `after` in tokens, `null` when the log does not give them.
+- The document holds no prompt text, reply, tool input or output, path or credential. `test/golden/uc-25-invented.txt` holds an invented Claude Code session with two subagents, one failed tool call and one compaction.
+
+```
+wf detail -d 2002-02-14..2002-03-15
+```
+
 ## uc-22 Merged changes and the lines still theirs
 
 Did the work hold? `wf changes` prints one JSON document with each branch merged into a clone's default branch in the range, as the clone last fetched it. A change is the commits one branch brought in by a merge commit: GitHub's `Merge pull request #N from owner/branch`, or git's `Merge branch 'name'`. Clones default to the repository catalog; named directories replace it.

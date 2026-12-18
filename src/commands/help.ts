@@ -156,6 +156,19 @@ const HELP: Record<string, Help> = {
       "and text. The output holds prompt text. schema rises when a field changes.",
     ],
   },
+  detail: {
+    group: "Across sessions", args: "", line: "each session's turns, tools and subagents as JSON",
+    detail: [
+      "wf detail [-d when] [--root dir]",
+      `${WHEN}; 30 days by default`,
+      "One JSON document with the sessions wf prompts selects. A session has its effort and context",
+      "limit, its root turns with trigger, times, outcome and cost, its subagents with type, model,",
+      "times and cost, every tool call with start, duration, category, name, failure, thread and turn,",
+      "the root thread's context after each model call, and its compactions with the size before and",
+      "after. Turn indexes number the root turns as wf turns does. No prompt text, tool input or output,",
+      "or path is included. schema rises when a field changes.",
+    ],
+  },
   changes: {
     group: "Across sessions", args: "", line: "merged branches and the lines still theirs, as JSON",
     detail: [

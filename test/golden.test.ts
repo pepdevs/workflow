@@ -585,9 +585,31 @@ test("every golden file belongs to a use case", () => {
   expected.add("uc-9-size-cases.txt");
   expected.add("uc-20-repository-cases.txt");
   expected.add("uc-1-claude-job.txt");
+  expected.add("uc-25-invented.txt");
   const stale = readdirSync("test/golden").filter((f) => !expected.has(f));
   if (update) for (const f of stale) rmSync(`test/golden/${f}`);
   else assert.deepEqual(stale, []);
+});
+
+// uc-25 on an invented Claude Code session: two subagents, a failed tool call, a
+// manual compaction and its summary turn.
+test("uc-25 subagents, a failed call and a compaction", () => {
+  const args = ["detail", "-d", "2002-03-05", "--root", "test/invented"];
+  const output = String(run(args));
+  const [s] = JSON.parse(output).sessions;
+  assert.deepEqual(s.subagents.map((a: { type: string; turn: number }) => [a.type, a.turn]), [["Explore", 1], ["general-purpose", 1]]);
+  assert.deepEqual(s.tools.filter((t: { failed: boolean }) => t.failed).map((t: { name: string; thread: string }) => [t.name, t.thread]), [["Bash", "main"]]);
+  assert.deepEqual(s.compactions.map((c: { before: number; after: number }) => [c.before, c.after]), [[54822, 4120]]);
+  assert.equal(new Set(s.tools.map((t: { thread: string }) => t.thread)).size, 3);
+  // Each prompt of wf prompts joins a turn by id.
+  const [p] = JSON.parse(String(run(["prompts", ...args.slice(1)]))).sessions;
+  const turns = new Map(s.turns.map((t: { id: string; index: number; trigger: string }) => [t.id, t]));
+  assert.ok(p.prompts.length > 0 && p.prompts.every((x: { turn: string }) => (turns.get(x.turn) as { trigger: string } | undefined)?.trigger === "prompt"));
+  // No prompt text, tool input or path.
+  assert.doesNotMatch(output, /<text>|\/fixture|npm test|compact<\/command/);
+  const golden = `$ wf ${args.join(" ")}\n${output}\n`;
+  if (update) writeFileSync("test/golden/uc-25-invented.txt", golden);
+  assert.equal(golden, readFileSync("test/golden/uc-25-invented.txt", "utf8"));
 });
 
 test("uc-1 Claude job prefixes", () => {

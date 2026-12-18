@@ -36,22 +36,23 @@ const top = (counts: Map<string, number>) => [...counts].sort((a, b) => b[1] - a
 // model its root turns name, as wf status does.
 function mainModel(s: Session): string | null {
   const root = rootThread(s);
-  const count = (inRoot: boolean) => {
-    const counts = new Map<string, number>();
-    for (const c of s.modelCalls.filter((c) => c.purpose === "turn" && (!inRoot || c.threadId === root))) {
-      for (const [model, n] of modelCounts(c)) if (named(model)) counts.set(model, (counts.get(model) ?? 0) + n);
-    }
-    return top(counts);
-  };
+  const count = (inRoot: boolean) => topModel(s.modelCalls.filter((c) => c.purpose === "turn" && (!inRoot || c.threadId === root)));
   return count(true) ?? count(false) ?? named(rootTurns(s).findLast((t) => named(t.model ?? null))?.model ?? null);
 }
 
-const startOf = (s: Session) => {
+// The named model with most calls among these, or null.
+export function topModel(calls: Session["modelCalls"]): string | null {
+  const counts = new Map<string, number>();
+  for (const c of calls) for (const [model, n] of modelCounts(c)) if (named(model)) counts.set(model, (counts.get(model) ?? 0) + n);
+  return top(counts);
+}
+
+export const startOf = (s: Session) => {
   const times = [...rootTurns(s).map((t) => t.startedAt), ...s.modelCalls.map((c) => c.startedAt ?? c.endedAt)];
   return times.length ? Math.min(...times) : null;
 };
 
-const iso = (ms: number) => (Number.isFinite(ms) ? new Date(ms).toISOString() : null);
+export const iso = (ms: number) => (Number.isFinite(ms) ? new Date(ms).toISOString() : null);
 
 // Sessions grouped by the UTC day they started, harness, model, skill and repository.
 // A session counts once, with its wall time, under its main model; tokens and cost
@@ -144,17 +145,13 @@ export type PromptSession = {
 };
 
 // Harnesses that log usage apart from turns, so a turn without calls has unknown cost.
-const USAGE_APART: ReadonlySet<Session["harness"]> = new Set(["grok", "copilot"]);
+export const USAGE_APART: ReadonlySet<Session["harness"]> = new Set(["grok", "copilot"]);
 
 // The model with most calls in the turn's own thread, or the model the turn names.
-function turnModel(s: Session, t: Turn): string | null {
-  const counts = new Map<string, number>();
-  for (const c of turnCalls(s, t, false)) for (const [model, n] of modelCounts(c)) if (named(model)) counts.set(model, (counts.get(model) ?? 0) + n);
-  return top(counts) ?? named(t.model ?? null);
-}
+const turnModel = (s: Session, t: Turn): string | null => topModel(turnCalls(s, t, false)) ?? named(t.model ?? null);
 
 // The cost of the priced calls, and the count of the others.
-const costOf = (calls: Session["modelCalls"]) => {
+export const costOf = (calls: Session["modelCalls"]) => {
   const costs = calls.map(callCost);
   return { costUsd: round(sum(costs.filter((c) => c !== null))), unpricedCalls: costs.filter((c) => c === null).length };
 };
@@ -169,19 +166,29 @@ const tokensOf = (calls: Session["modelCalls"]): Tokens => {
   return tokens;
 };
 
-// The sessions active in the range, each whole: started in it, or a root turn
-// started in it. Prompts are root turns with trigger prompt, in turn order.
+// A session is active in the range when it started in it or a root turn started in it.
+export function activeIn(s: Session, when: Range): boolean {
+  const inRange = (ms: number) => ms >= when.from && ms < when.to;
+  const start = startOf(s);
+  return start !== null && (inRange(start) || rootTurns(s).some((t) => inRange(t.startedAt)));
+}
+
+// Sessions ordered by start, then by id.
+export const byStart = <T extends { session: string; startedAt: string }>(a: T, b: T) =>
+  (a.startedAt < b.startedAt ? -1 : a.startedAt > b.startedAt ? 1 : a.session < b.session ? -1 : 1);
+
+// The sessions active in the range, each whole. Prompts are root turns with
+// trigger prompt, in turn order.
 export function promptsCommand(flags: Record<string, string>, base: string | undefined, now: number): string {
   const when: Range = parseWhen(flags.d ?? "30", now);
   const loaded = loadAll(base, when.from);
   const launchers = new Set(loaded.map((s) => launchOf(s)?.parent).filter((p) => p != null).map((p) => `${p!.harness}:${p!.id}`));
   const provenance = new ProvenanceCall();
-  const inRange = (ms: number) => ms >= when.from && ms < when.to;
   const sessions: PromptSession[] = [];
   for (const s of loaded) {
-    const start = startOf(s);
+    if (!activeIn(s, when)) continue;
+    const start = startOf(s)!;
     const turns = rootTurns(s);
-    if (start === null || !(inRange(start) || turns.some((t) => inRange(t.startedAt)))) continue;
     const harness = ADAPTER_OF[s.harness];
     const launch = launchOf(s);
     const session = `${harness}:${s.id}`;
@@ -215,6 +222,6 @@ export function promptsCommand(flags: Record<string, string>, base: string | und
       }),
     });
   }
-  sessions.sort((a, b) => (a.startedAt < b.startedAt ? -1 : a.startedAt > b.startedAt ? 1 : a.session < b.session ? -1 : 1));
+  sessions.sort(byStart);
   return JSON.stringify({ schema: PROMPTS_SCHEMA, range: { from: iso(when.from), to: iso(when.to) }, sessions }, null, 2);
 }

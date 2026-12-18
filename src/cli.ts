@@ -17,6 +17,7 @@ import { commandHelp, helpText } from "./commands/help.ts";
 import { planCommand } from "./commands/plan.ts";
 import { changesCommand } from "./commands/changes.ts";
 import { exportCommand, promptsCommand } from "./commands/export.ts";
+import { detailCommand } from "./commands/detail.ts";
 import { webCommand, webJson } from "./commands/web.ts";
 import { stopCommand, stopUnlogged } from "./commands/stop.ts";
 import { repoCommand } from "./commands/repo.ts";
@@ -79,7 +80,7 @@ const ALL_SESSION_COMMANDS: Record<string, (s: Session[], when: Range, recorded:
 };
 
 // Every command name, for the use case check in test/golden.test.ts.
-export const COMMAND_NAMES = ["ls", "status", "route", "models", "usage", "run", "plan", "export", "prompts", "changes", "web", "repo", ...Object.keys(COMMANDS), ...Object.keys(ALL_SESSION_COMMANDS), "archive"];
+export const COMMAND_NAMES = ["ls", "status", "route", "models", "usage", "run", "plan", "export", "prompts", "detail", "changes", "web", "repo", ...Object.keys(COMMANDS), ...Object.keys(ALL_SESSION_COMMANDS), "archive"];
 
 export const USAGE = helpText();
 
@@ -159,6 +160,11 @@ export function run(argv: string[], now = Date.now(), report?: (output: string) 
     const { words, flags } = parseFlags(args.slice(1));
     if (words.length || Object.keys(flags).some((f) => f !== "d")) throw new Error(commandHelp(command));
     return promptsCommand(flags, base, now);
+  }
+  if (command === "detail" && base !== null) {
+    const { words, flags } = parseFlags(args.slice(1));
+    if (words.length || Object.keys(flags).some((f) => f !== "d")) throw new Error(commandHelp(command));
+    return detailCommand(flags, base, now);
   }
   if (command === "web" && base !== null) {
     const asJson = args.includes("--json");
