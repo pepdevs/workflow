@@ -6,8 +6,7 @@ description: Run a plan critique or a build in a fresh session with another harn
 # Delegate
 
 `wf` (the Workflow CLI) ranks routes, launches one fresh headless session, and watches it. The
-caller writes the bounded task and checks the result. Apply `writing-style` to every capsule,
-report, and publication.
+caller writes the bounded task and checks the result.
 
 ## Choose the route
 
@@ -77,7 +76,7 @@ Use this after `clarify` has published a drafted plan PR.
 Launch with `-r implement --write` in a worktree at the base or the existing PR head. The capsule
 names the issue, the confirmed plan revision, and the checks that prove acceptance. Tell the builder:
 
-- Follow the `git` skill. Link the issue with a closing reference.
+- Link the issue with a closing reference.
 - Keep the PR in draft until you accept it.
 - When work stops early, push useful progress to the same PR and state the remaining criteria and
   the next step.
