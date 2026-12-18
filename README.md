@@ -48,11 +48,11 @@ flowchart LR
 
 ```sh
 git clone https://github.com/pepdevs/workflow.git && cd workflow
-npm ci --omit=dev && npm run setup
+npm ci && npm run setup
 wf help
 ```
 
-Node.js 24 or newer. `--omit=dev` skips the check tools, which come from a private repository. [Install and configure](docs/install.md) covers local catalogs, storage and
+Node.js 24 or newer. [Install and configure](docs/install.md) covers local catalogs, storage and
 checks.
 
 ## Delegate skill

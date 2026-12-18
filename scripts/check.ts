@@ -5,7 +5,6 @@ const started = Date.now();
 const steps: [string, string[]][] = [
   [process.platform === "win32" ? "python" : "python3", ["scripts/public-check.py"]],
   ["npx", ["tsc", "-p", "."]],
-  ["npx", ["--no", "baseline", "check"]],
   [process.execPath, ["--import", "./scripts/test-config.ts", "--test", "test/*.test.ts"]],
 ];
 let failed = false;

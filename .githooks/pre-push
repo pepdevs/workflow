@@ -1,7 +1,8 @@
 #!/bin/sh
 zero=0000000000000000000000000000000000000000
 refs=$(cat)
-printf '%s\n' "$refs" | npm exec --no -- baseline gate --hook || exit 1
+printf '%s\n' "$refs" | baseline gate --hook || exit 1
+baseline check || exit 1
 printf '%s\n' "$refs" | while read -r local_ref local_sha remote_ref remote_sha; do
   [ -z "$local_sha" ] && continue
   [ "$local_sha" = "$zero" ] && continue

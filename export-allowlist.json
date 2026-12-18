@@ -2,6 +2,10 @@
   "schema": 1,
   "files": [
     {
+      "path": ".baseline-version",
+      "mode": "0644"
+    },
+    {
       "path": ".github/dependabot.yml",
       "mode": "0644"
     },

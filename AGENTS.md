@@ -44,11 +44,14 @@ The pre-push hook runs `baseline gate --hook`, which refuses a push that breaks 
 - Never push to `main`. Open one pull request per branch and squash-merge it, through `baseline merge <pr>` where the repository has `gates.toml`; the pull request title becomes the commit subject on `main`, so it is a Conventional Commit too.
 <!-- /baseline:git -->
 
-<!-- baseline:local-checks v2. Synced from pepdevs/baseline: edit the block there, then run baseline sync. -->
+<!-- baseline:local-checks v3. Synced from pepdevs/baseline: edit the block there, then run baseline sync. -->
 ## Local checks
 
-- Run the repository's check, `baseline check` included, from the tracked `.githooks/pre-push` hook. `npm run setup` sets `core.hooksPath` to `.githooks`; a fresh worktree installs its dependencies before its first push.
+- Run `baseline` from the machine install. `.baseline-version` at the repository root names the version, such as `v0.7.0`, and the `baseline` launcher on `PATH` runs it; `baseline install` installs a version the machine lacks. Keep baseline out of `package.json`.
+- Run `baseline check` and the repository's check from the tracked `.githooks/pre-push` hook. `npm run setup` sets `core.hooksPath` to `.githooks`; a fresh worktree installs its dependencies before its first push.
 - With `gates.toml`, the hook runs `baseline gate --hook`: a pushed commit that already holds a receipt for the hook's tier passes at once, so a push after a passed tier runs nothing again.
+- Call `baseline` only from the hook, gates and a shell on a machine that installed it, never from a script CI or an image build runs. Baseline is private and those hosts have no install, so they run the repository's code checks alone.
+- When an edit hook reports a problem in the file just written, fix it before the next edit.
 - Run checks and gates in the foreground and read their last line. They block until they pass or fail, so a background run polled with `sleep` only adds waiting.
 - Fix a failing check and push again through the hook. `--no-verify` or `core.hooksPath=/dev/null` hides the failure.
 - Run tests and checks in GitHub Actions only on `workflow_dispatch`: Actions minutes are billed for private repositories, and the hook already gates each push.
