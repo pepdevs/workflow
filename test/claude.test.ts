@@ -44,6 +44,29 @@ test("Claude Code records appended again count once", () => {
   }
 });
 
+test("Claude Code session logged in two project folders counts once from its longer log", () => {
+  const root = mkdtempSync("test/claude-two-folders-");
+  try {
+    const id = "00000000-0000-4000-8000-000000000005";
+    const record = (uuid: string, at: string, content: string) =>
+      JSON.stringify({ type: "user", sessionId: id, uuid, timestamp: at, message: { role: "user", content } });
+    const earlier = [record("u1", "2002-02-14T10:00:00.000Z", "Add the chart."), record("u2", "2002-02-14T10:05:00.000Z", "Merge it.")];
+    const later = [...earlier, record("u3", "2002-02-14T10:10:00.000Z", "Ship it.")];
+    const write = (folder: string, lines: string[]) => {
+      mkdirSync(join(root, "claude", folder), { recursive: true });
+      writeFileSync(join(root, "claude", folder, `${id}.jsonl`), lines.join("\n") + "\n");
+    };
+    write("a-worktree", earlier);
+    write("b-repository", later);
+    assert.deepEqual(ADAPTERS.claude.list([join(root, "claude")]).map((s) => [s.id, s.ref]), [[id, join(root, "claude", "b-repository", `${id}.jsonl`)]]);
+    assert.deepEqual(ADAPTERS.claude.load(id, [join(root, "claude")]).turns.map((t) => t.id), ["u1", "u2", "u3"]);
+    const prompts = JSON.parse(String(run(["prompts", "-d", "2002-02-14", "--root", root])));
+    assert.deepEqual(prompts.sessions.map((s: any) => [s.session, s.prompts.length]), [[`claude:${id}`, 3]]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("Claude Code web calls carry their query or URL and form chains", () => {
   const root = mkdtempSync("test/claude-web-");
   try {

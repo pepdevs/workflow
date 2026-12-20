@@ -259,7 +259,7 @@ wf files <session>
 
 ## uc-6 Keep sessions after harnesses delete logs
 
-Codex, Claude Code, Pi, Grok Build and GitHub Copilot CLI can delete old logs. Copy them to the archive so every command still answers for old sessions and Grok Build subagents. New archive directories use mode 0700; copied files use mode 0600 from creation. `npm run check:real` runs it on real logs; it has no golden file.
+Codex, Claude Code, Pi, Grok Build and GitHub Copilot CLI can delete old logs. Copy them to the archive so every command still answers for old sessions and Grok Build subagents. New archive directories use mode 0700; copied files use mode 0600 from creation. Claude Code can log one session under two project folders, such as a repository's and a worktree's, and the archive keeps both; every command reads that session once, from its larger root log and that log's subagents, because the smaller log is an earlier copy of it. `npm run check:real` runs it on real logs; it has no golden file.
 
 ```
 wf archive
