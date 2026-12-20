@@ -1,4 +1,3 @@
-// uc-13: rank harnesses and models for a skill.
 import { isHarnessName, type HarnessName } from "../harnesses/index.ts";
 import { familyOf, isRetired, ROUTE_PACE_MARGIN, ROUTE_PROVIDERS, ROUTE_RESERVED_PLANS, routeList, subscriptionOf, type Subscription } from "../catalog.ts";
 import { type QuotaReading, type Session } from "../model.ts";
@@ -13,20 +12,19 @@ import { windowPace } from "./usage.ts";
 
 export type Route = {
   harness: HarnessName;
-  model: string; // the model argument `wf run` takes in this harness
-  name: string; // the model as the logs name it
+  model: string;
+  name: string;
   listPosition: number | null;
   plan: Subscription | null;
-  used: number | null; // highest share used of a current limit window
+  used: number | null;
   usedFrom: "provider" | "logs" | null;
-  pace: number | null; // points ahead or behind the provider's 7-day window
+  pace: number | null;
   limitedUntil: number | null;
   independence: "cross_family" | "distinct_model" | "same_model" | null;
   calls: number;
   verdict?: Pick<ModelRow, "judged" | "passed" | "changes">;
 };
 
-// A limit hit without a reset time blocks its plan for one five-hour window.
 const LIMIT_BLOCK_MS = 5 * 3_600_000;
 
 export function parseRouteEntry(entry: string): { harness: HarnessName; model: string; name: string; provider: string } {
@@ -42,7 +40,6 @@ export function parseRouteEntry(entry: string): { harness: HarnessName; model: s
   return { harness, model, name: qualified ? model.slice(slash + 1) : model, provider };
 }
 
-// Exhaustion and an exact author-model match precede the operator's list.
 export function rankRoutes(routes: Route[], now: number): Route[] {
   const keys = (r: Route) => [
     r.limitedUntil !== null && r.limitedUntil > now ? 1 : 0,
@@ -60,8 +57,6 @@ export function rankRoutes(routes: Route[], now: number): Route[] {
   });
 }
 
-// Routes seen in the sessions, with the headroom of their plans at `now`:
-// from the providers when they answered, from the logs otherwise.
 export function routesFrom(sessions: Session[], skill: string, authors: string[], now: number, usage: PlanUsage[] | null): Route[] {
   const routes = new Map<string, Route>();
   const add = (harness: HarnessName, model: string, name: string, provider: string, listPosition: number | null): Route => {
@@ -97,7 +92,6 @@ export function routesFrom(sessions: Session[], skill: string, authors: string[]
       .flatMap((u) => u.windows)
       .filter((w) => w.minutes === 7 * 1440 && w.usedPercent !== null && w.resetsAt !== null && w.resetsAt > now)
       .map((w) => windowPace(w.usedPercent!, w.minutes!, w.resetsAt!, now).pace);
-    // The most-ahead reading, as `used` takes the highest share.
     if (weekly.length) r.pace = Math.max(...weekly);
     const live = (usage ?? []).filter((u) => u.plan === r.plan && !u.error).flatMap((u) => u.windows).filter((w) => w.usedPercent !== null && (w.resetsAt ?? Infinity) > now);
     if (live.length) {

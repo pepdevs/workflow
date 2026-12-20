@@ -1,4 +1,3 @@
-// uc-1 to uc-5 and uc-9: find sessions, and read one at a glance, by cost, turns, tools and time.
 import { ADAPTERS, HARNESS_NAMES, isHarnessName, type HarnessName } from "../harnesses/index.ts";
 import { aggregateCostParts, CONTEXT_BUDGET, costParts, shellProgram } from "../catalog.ts";
 import { type ModelCall, type Session, type ToolCall } from "../model.ts";
@@ -140,7 +139,6 @@ export function costCommand(s: Session): string {
     const t = s.threads.find((x) => x.id === id)!;
     return t.parentId === null ? "root" : oneLine(t.name ?? id, 40);
   };
-  // Token cost components across the whole session.
   const parts = { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 };
   let aggregateCost = 0;
   const hasAggregate = s.modelCalls.some((c) => c.kind === "turn_aggregate");
@@ -217,7 +215,6 @@ export function timeCommand(s: Session): string {
   ].join("\n");
 }
 
-// uc-5: output rate and call durations per thread.
 function speedTable(s: Session): string {
   const labels = threadLabels(s);
   const missingGrokUsage = s.harness === "grok" && s.modelCalls.length === 0;
@@ -246,16 +243,13 @@ export function lsCommand(words: string[], flags: Record<string, string>, base: 
   const sort = flags.s ?? "new";
   if (!["new", "cost", "time", "turns"].includes(sort)) throw new Error(`bad sort ${sort}: use new, cost, time or turns`);
   const limit = Number(flags.n ?? 20);
-  // Filters that need every session loaded look at the last 30 days unless -d says otherwise.
   const needsAll = flags.m !== undefined || flags.c !== undefined || flags.p !== undefined || flags.k !== undefined || sort !== "new";
   const when = flags.d !== undefined ? parseWhen(flags.d, now) : needsAll ? parseWhen("30", now) : { from: -Infinity, to: Infinity };
   const cost = flags.c !== undefined ? parseAmount(flags.c) : null;
   const all = findSessions(base, harnesses as HarnessName[]);
   const short = shortIds(findSessions(base).map((f) => f.id));
   const rows: Listed[] = [];
-  // Sessions that launched another loaded session, as <harness>:<id>.
   const launchers = new Set<string>();
-  // A log last written before the window holds no activity inside it.
   for (const found of all.filter((f) => f.updatedAt >= when.from).sort((a, b) => b.updatedAt - a.updatedAt)) {
     let s: Session;
     try {
@@ -277,7 +271,6 @@ export function lsCommand(words: string[], flags: Record<string, string>, base: 
     rows.push({ found, s, start, end, cost: total, wall: sum(turns.map((t) => (t.endedAt ?? t.startedAt) - t.startedAt)) });
     if (sort === "new" && rows.length >= limit * 2) break;
   }
-  // The skill wf run launched a session for, or orchestrator when it launched others.
   const role = (r: Listed) => launchOf(r.s)?.skill ?? (launchers.has(`${r.found.harness}:${r.s.id}`) ? "orchestrator" : "-");
   if (flags.k) rows.splice(0, rows.length, ...rows.filter((r) => role(r) === flags.k));
   const key: Record<string, (r: Listed) => number> = { new: (r) => r.start, cost: (r) => r.cost, time: (r) => r.wall, turns: (r) => rootTurns(r.s).length };

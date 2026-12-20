@@ -1,11 +1,8 @@
-// ChatGPT plans: Codex CLI reports its own account's limits, and the usage
-// endpoint answers for any ChatGPT login, such as Pi's openai-codex one.
 import { type AccountUsage, getJson, isRecord, UsageError, usageWindow } from "./common.ts";
 
 const USAGE_URL = "https://chatgpt.com/backend-api/wham/usage";
 const AUTH_CLAIM = "https://api.openai.com/auth";
 
-// The result of Codex app-server's account/rateLimits/read.
 export function parseCodexRateLimits(payload: unknown): AccountUsage {
   const limits = isRecord(payload) && isRecord(payload.rateLimits) ? payload.rateLimits : null;
   if (!limits) throw new UsageError("malformed response");
@@ -29,7 +26,6 @@ export function parseChatGptUsage(payload: unknown, now: number): AccountUsage {
   };
 }
 
-// The ChatGPT account id sits in the bearer token's claims.
 function accountId(token: string): string {
   try {
     const claims = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8"));

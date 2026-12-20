@@ -6,8 +6,6 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { ADAPTERS } from "../src/harnesses/index.ts";
 
-// An invented OpenCode 2.2 store: session_v2 and session_message, with a reply's
-// tool calls inside its content.
 function schema2Store(file: string): void {
   const db = new DatabaseSync(file);
   db.exec(`

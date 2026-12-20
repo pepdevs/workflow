@@ -1,4 +1,3 @@
-// Grok Build stores one directory per session under a URL-encoded cwd.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, sep } from "node:path";
@@ -57,7 +56,6 @@ export function listGrok(roots = grokRoots()): SessionRef[] {
   return [...dirs.values()].filter((s) => !parents.has(s.id)).sort((a, b) => a.ref.localeCompare(b.ref));
 }
 
-// Tool results name the child explicitly, including concurrently spawned children.
 export const spawnedId = (text: unknown): string | undefined =>
   typeof text === "string" ? /^subagent_id: ([\w-]+)$/m.exec(text)?.[1] : undefined;
 
@@ -116,7 +114,6 @@ export function loadGrok(idOrPath: string, roots = grokRoots(), options: LoadOpt
     return summary.session_kind === "subagent_resume" && summary.fork_context_source === "resumed"
       && typeof summary.parent_session_id === "string";
   }).map((part) => part.id));
-  // Prefer the original turn over a resumed copy, even when the copy loads first.
   const calls = new Map<string, Session["modelCalls"][number]>();
   for (const part of parts) for (const call of part.modelCalls) {
     const key = call.id;
@@ -151,7 +148,6 @@ function loadThread(idOrPath: string, roots: string[], { counts = false }: LoadO
   const id = summary.info?.id ?? basename(dirname([...files.values()][0]));
   const session = emptySession("grok", id);
   session.cwd = summary.info?.cwd ?? (() => { try { return decodeURIComponent(basename(dirname(idOrPath))); } catch { return null; } })();
-  // agent_name is the agent profile, such as grok-build-plan, which every session shares.
   session.title = summary.generated_title ?? summary.session_summary ?? null;
   session.harnessVersion = null;
   if (Number.isFinite(signals.contextWindowTokens)) session.contextLimit = signals.contextWindowTokens;
@@ -209,7 +205,6 @@ function loadThread(idOrPath: string, roots: string[], { counts = false }: LoadO
       callCount: u.usage.modelCalls ?? modelUsages.reduce((n, m) => n + m.callCount, 0),
       apiDurationMs: u.usage.apiDurationMs ?? 0, contextObservation: estimate, modelUsages });
   }
-  // Signals are a session snapshot. They remain an estimate even when only one turn exists.
   if (session.modelCalls.length === 1 && Number.isFinite(signals.contextTokensUsed)) {
     const call = session.modelCalls[0];
     if (call.kind === "turn_aggregate") call.contextObservation = { tokens: signals.contextTokensUsed, at: time(summary.updated_at ?? new Date(call.endedAt).toISOString()) };
@@ -239,11 +234,9 @@ function loadThread(idOrPath: string, roots: string[], { counts = false }: LoadO
       Object.assign(tool, toolTarget(u.rawInput, tool.command, name));
       if (web?.target && !tool.web?.target) tool.web = web;
     }
-    // The backend web search names its query only in the update that completes it.
     const query = u.rawOutput?.action?.query;
     if (tool.web && typeof query === "string" && query) tool.web = { action: "search", target: query };
     if (u.content) Object.assign(tool, resultSize((Array.isArray(u.content) ? u.content : []).map((c: any) => c?.content ?? c), counts));
-    // One tool waits on both background commands and subagents; only a spawned child makes it a subagent wait.
     const taskIds = u.rawInput?.task_ids;
     if (name === "get_command_or_subagent_output" && Array.isArray(taskIds)) tool.category = taskIds.some((t) => children.has(t)) ? "agent" : "shell";
     const status = r.meta?.updateParams?.status;

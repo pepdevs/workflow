@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Audit approved public files, outgoing commit trees and messages, or text about to be published."""
 from __future__ import annotations
 import argparse
 import hashlib
@@ -15,19 +14,17 @@ ROOT = Path(__file__).resolve().parent.parent
 LOCAL = re.compile(r'/(?:home|Users)/[A-Za-z0-9_.-]+|[A-Za-z]:[\\/](?:Users|work)[\\/][A-Za-z0-9_.-]+', re.I)
 SECRET = re.compile(r'\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|\bgh[pousr]_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----')
 PRIVATE_HOST = re.compile(r'\b[a-z0-9-]+\.tail[0-9a-z]+\.ts\.net\b', re.I)
-# The operator's private terms live beside the local catalog overrides, outside the public tree.
 CONFIG = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'workflow'
 DEFAULT_DENYLIST = Path(os.environ.get('WORKFLOW_PRIVATE_TERMS') or CONFIG / 'private-terms.json')
 
 
 def term_pattern(terms: list[str]) -> re.Pattern[str]:
-    # A term that starts or ends with a letter or digit matches whole words there only.
     edge = lambda term: (r'\b' if term[0].isalnum() else '') + re.escape(term) + (r'\b' if term[-1].isalnum() else '')
     return re.compile('|'.join(edge(term) for term in terms), re.I)
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description='Audit approved public files, outgoing commit trees and messages, or text about to be published.')
     parser.add_argument('--denylist', type=Path, help=f'External JSON array of private literal terms; keep outside the public tree. Default: {DEFAULT_DENYLIST} when it exists')
     parser.add_argument('--require-denylist', action='store_true', help='Fail when no denylist is found, as the pre-push hook does')
     parser.add_argument('--commits', metavar='RANGE', action='append', default=[], help='Also scan trees and messages of the selected commits, such as "a..b" or "SHA --not --remotes=origin"')
@@ -68,7 +65,6 @@ def main() -> int:
     def scan(label: str, body: str) -> None:
         for kind, pattern in patterns:
             for match in pattern.finditer(body):
-                # These two documented path examples exercise cross-platform display behavior.
                 if kind == 'personal path' and match[0] in {'/home/example', '/Users/example'}: continue
                 line = body.count('\n', 0, match.start()) + 1
                 failures.append(f'{label}:{line}: {kind}')

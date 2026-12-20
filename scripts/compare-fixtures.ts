@@ -1,4 +1,3 @@
-// Compare adapter-level structure and usage before and after fixture pseudonymization.
 import assert from "node:assert/strict";
 import { resolve, join } from "node:path";
 import { pathToFileURL } from "node:url";

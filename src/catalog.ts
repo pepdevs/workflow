@@ -1,11 +1,8 @@
-// Prices, plans, routes, thresholds and web backends from data/, and the tool categories and
-// incident classes shared by every harness.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import type { Usage, WebAction } from "./model.ts";
 
-// Local operator files override whole catalogs; absent files use bundled defaults.
 const explicitConfig = process.env.WORKFLOW_CONFIG_DIR;
 const configDir = explicitConfig ? resolve(explicitConfig) : join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "workflow");
 if (explicitConfig && (!existsSync(configDir) || !statSync(configDir).isDirectory())) {
@@ -21,13 +18,9 @@ const routes = readData("routes");
 const thresholds = readData("thresholds");
 const webBackends = readData("web-backends");
 const paths = readData("paths");
-// formerly lists the names a repository had before a rename, each until the ISO time it changed.
-// includes lists other repositories whose sessions report this entry's name.
 export type RepositoryEntry = { path: string; worktrees?: string[]; formerly?: { name: string; until: string }[]; includes?: string[]; categories?: Partial<Record<"code" | "test" | "test data" | "docs" | "instructions" | "data" | "config", string[]>>; domains?: Record<string, string[]> };
 export const repositoryEntries: Record<string, RepositoryEntry> = readData("repos");
 
-// Micro-USD per million tokens. `long` applies to the whole call once its
-// prompt (input, cache read and cache write tokens) reaches `from` tokens.
 type Rates = { input: number; output: number; cacheRead: number; cacheWrite: number };
 type Price = Rates & { long?: Rates & { from: number } };
 
@@ -37,25 +30,19 @@ const PRICES: Record<string, Price> = Object.fromEntries(
   Object.entries(prices.models as Record<string, Price>).map(([k, p]) => [k, { ...micro(p), ...(p.long ? { long: { ...micro(p.long), from: p.long.from } } : {}) }]),
 );
 
-// Harness provider names that route to one billing provider.
 const PROVIDER_ALIASES: Record<string, string> = prices.providerAliases;
 
 export function normalizeProvider(provider: string): string {
   return PROVIDER_ALIASES[provider] ?? provider;
 }
 
-// OpenRouter names the upstream vendor in the model id and charges its price.
 const OPENROUTER_VENDORS: Record<string, string> = prices.openRouterVendors;
 
-// One name per model: OpenRouter's x-ai/grok-4.6 is grok-4.6, as xai logs it.
-// A prefix that names no vendor, such as stealth/, stays part of the name.
 export function modelName(provider: string, model: string): string {
   const [vendor, ...rest] = model.split("/");
   return provider === "openrouter" && OPENROUTER_VENDORS[vendor] && rest.length ? rest.join("/") : model;
 }
 
-// Dated ids such as claude-haiku-4-5-20251001 use the base model's price.
-// An OpenRouter model without a price of its own takes its vendor's price.
 function priceOf(provider: string, model: string): Price | undefined {
   const key = `${provider}/${model}`;
   const price = PRICES[key] ?? PRICES[key.replace(/-\d{8}$/, "")];
@@ -70,8 +57,6 @@ function priceOf(provider: string, model: string): Price | undefined {
 
 export type CostParts = { input: number; cacheRead: number; cacheWrite: number; output: number };
 
-// USD per token type for one call, or null when the model has no price. The
-// tier comes from the whole prompt. One-hour cache writes cost twice the input price.
 export function costParts(provider: string, model: string, u: Usage): CostParts | null {
   const price = priceOf(normalizeProvider(provider), model);
   if (!price) return null;
@@ -91,9 +76,6 @@ export function computeCostUsd(provider: string, model: string, u: Usage): numbe
   return parts && parts.input + parts.cacheRead + parts.cacheWrite + parts.output;
 }
 
-// List price for a harness-reported aggregate of calls, or null when a model has
-// no price. Each model's calls are priced at their average prompt, so the long
-// tier is an estimate when some calls cross it and others do not.
 export function aggregateCostParts(usages: { provider: string; model: string; callCount: number; usage: Usage }[]): CostParts | null {
   const total: CostParts = { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 };
   for (const m of usages) {
@@ -106,36 +88,24 @@ export function aggregateCostParts(usages: { provider: string; model: string; ca
   return total;
 }
 
-// ---- subscriptions
-
-// EUR prices convert at this rate, set by hand in data/subscriptions.json.
 export const USD_PER_EUR: number = subscriptions.usdPerEur;
 
 export type Subscription = {
   name: string;
   monthly: number;
   currency: "USD" | "EUR";
-  // Start of the first billing period, UTC. Start dates not given by the
-  // operator are the first call on the plan's providers in the logs.
   from: string;
-  // When the plan ended, or null while it runs.
   to: string | null;
-  // Harness provider names the plan pays for.
   providers: string[];
-  // The plan type the harness reports, for accounts on the same provider.
   plan?: string;
 };
 
-// First match wins. Providers missing here are paid per token.
 export const SUBSCRIPTIONS: Subscription[] = subscriptions.plans;
 
 export const monthlyUsd = (s: Subscription) => s.monthly * (s.currency === "EUR" ? USD_PER_EUR : 1);
 
-// Subscription billing figures show in euros, converted at the configured rate.
 export const monthlyEur = (s: Subscription) => s.monthly / (s.currency === "USD" ? USD_PER_EUR : 1);
 
-// The subscription that paid for a call, or null for a call paid per token.
-// `plan` is the plan type the harness reported, when it reports one.
 export function subscriptionOf(provider: string, at: number, plan: string | null = null): Subscription | null {
   return (
     SUBSCRIPTIONS.find(
@@ -150,9 +120,6 @@ export function subscriptionOf(provider: string, at: number, plan: string | null
 
 export type BillingPeriod = { start: number; end: number; share: number; current: boolean };
 
-// Monthly periods from the plan's first billing day until it ended or until
-// `until`, the last call in the logs. A period cut short by the plan's end
-// pays its share of the price; the period holding `until` pays in full.
 export function billingPeriods(s: Subscription, until: number): BillingPeriod[] {
   const first = new Date(Date.parse(s.from));
   const monthStart = (n: number) => {
@@ -186,7 +153,6 @@ const TOOL_CATEGORIES: Record<string, string> = {
   update_plan: "planning", todowrite: "planning",
   sleep: "harness", ToolSearch: "harness", Monitor: "harness", ScheduleWakeup: "harness",
   EnterWorktree: "harness", ExitWorktree: "harness", StructuredOutput: "harness", SendUserFile: "harness",
-  // GitHub Copilot CLI
   powershell: "shell", read_powershell: "shell", write_powershell: "shell", stop_powershell: "shell", list_powershell: "shell", local_shell: "shell",
   view: "file_read", create: "file_write", str_replace: "file_write", rg: "search", web_fetch: "web", web_search: "web",
   read_agent: "agent", write_agent: "agent", send_inbox: "agent", read_inbox: "agent",
@@ -200,8 +166,6 @@ export function toolCategory(name: string): string {
   return TOOL_CATEGORIES[name] ?? (name in WEB_ACTIONS ? "web" : "other");
 }
 
-// What each harness's web tool does when its arguments do not say. Codex's
-// web_search logs its action with every call. web-search-prime is Z.ai's MCP in OpenCode.
 const WEB_ACTIONS: Record<string, WebAction> = {
   WebSearch: "search", WebFetch: "open",
   websearch: "search", webfetch: "open", "web-search-prime_web_search_prime": "search",
@@ -212,12 +176,10 @@ export function webAction(name: string): WebAction | null {
   return WEB_ACTIONS[name] ?? null;
 }
 
-// The search or fetch behind a harness's web tool, from data/web-backends.json, or `unknown`.
 export function webBackend(harness: string, tool: string): string {
   return webBackends.tools.find((t: { harness: string; tool: string }) => t.harness === harness && t.tool === tool)?.backend ?? "unknown";
 }
 
-// wf web: the searches that make a chain long, and the word overlap that makes a search a rewording.
 export const WEB_LONG_CHAIN: number = thresholds.web?.longChain ?? 3;
 export const WEB_REPHRASE_OVERLAP: number = thresholds.web?.rephraseOverlap ?? 0.5;
 
@@ -236,11 +198,8 @@ const SHELL_CATEGORIES: [string, string[]][] = [
   ["workflow", ["workflow"]],
 ];
 
-// Shell setup that runs before the real command in a segment chain.
 const SETUP = new Set(["cd", "export", "set", "source", ".", "for", "while", "if", "then", "do", "local", "true", "echo", "printf", "date", "test", "[", "command", "unset", "trap", "pwd", "timeout", "time", "env", "sudo"]);
 
-// First real program of the command. Segments split on `&&`, `||`, `;` and
-// `|`; setup segments (cd, export, loops, echo) and env assignments are skipped.
 export function shellProgram(command: string): string {
   let first = "";
   for (const line of command.split("\n")) {
@@ -250,7 +209,6 @@ export function shellProgram(command: string): string {
       if (!program) continue;
       if (!first) first = program;
       if (program === "for" || program === "while") {
-        // `for x in …; do cmd` and `while …; do cmd`: the command follows `do`.
         continue;
       }
       if (program === "do" || program === "then") {
@@ -269,8 +227,6 @@ export function shellProgram(command: string): string {
   return first;
 }
 
-// Branches a shell command creates or publishes: git checkout -b, git switch -c,
-// git worktree add -b, git push to origin, and gh pr create --head.
 const BRANCH_COMMANDS = [
   /\bgit\s+(?:-C\s+\S+\s+)?(?:checkout|switch)\s+(?:-[bBcC]|--create|--force-create)\s+["']?([^\s"';&|]+)/g,
   /\bgit\s+(?:-C\s+\S+\s+)?worktree\s+add\s+(?:[^;&|]*?\s)?-[bB]\s+["']?([^\s"';&|]+)/g,
@@ -289,7 +245,6 @@ export function shellCategory(command: string): string {
   return "other";
 }
 
-// Maps free-text or HTTP API failures to incident kinds.
 export function classifyApiError(text: string, status: number | null = null): string {
   const t = text.toLowerCase();
   if (status === 404) return "model_unavailable";
@@ -303,20 +258,14 @@ export function classifyApiError(text: string, status: number | null = null): st
   return "other";
 }
 
-// Models do their best work within the first 200k tokens of context.
 export const CONTEXT_BUDGET: number = thresholds.contextBudgetTokens;
 
-// Path prefix patterns per alias, such as `$repos`, that the operator keeps.
 export const PATH_ALIASES: Record<string, string[]> = paths.aliases;
 
-// A home folder on Linux, macOS or Windows, after separators become `/`.
 const HOME = /^(?:\/home\/[^/]+|\/Users\/[^/]+|\/root|[a-z]:\/users\/[^/]+)(?=\/|$)/i;
 const WINDOWS = /^[a-z]:[\\/]/i;
 const escape = (s: string) => s.replace(/[.+^$(){}|[\]\\?]/g, "\\$&");
 
-// A path as wf shows it: relative inside the working directory, `~` for a
-// home folder, and `$alias/...` for the longest matching alias prefix, with
-// the prefix it stood for. Windows paths use `/` and match without case.
 export function displayPath(path: string, cwd: string | null, session: string, aliases: Record<string, string[]>): { path: string; alias: [string, string] | null } {
   const windows = WINDOWS.test(path) || (cwd !== null && WINDOWS.test(cwd));
   const norm = (p: string) => (windows ? p.replace(/\\/g, "/") : p);
@@ -335,11 +284,8 @@ export function displayPath(path: string, cwd: string | null, session: string, a
   return best;
 }
 
-// Characters per token, to estimate the tokens of a tool result from its length.
 export const CHARS_PER_TOKEN: number = thresholds.charsPerToken;
 
-// Upper bounds for implement peak-context bands. L runs through the context budget.
-// Days after a merge at which wf changes counts the lines still credited to the change.
 export const REWORK_DAYS: number = thresholds.reworkDays ?? 14;
 export const SIZE_BAND_S_MAX: number = thresholds.sizeBandSMaxTokens;
 export const SIZE_BAND_M_MAX: number = thresholds.sizeBandMMaxTokens;
@@ -352,22 +298,18 @@ export function sizeBand(peak: number): SizeBand {
   return "over";
 }
 
-// Thresholds behind `wf status`, in minutes unless named otherwise; data/thresholds.json explains each.
 export const STATUS: { window: number; quiet: number; tool: number; repeat: number; failed: number; costPerHourUsd: number; compactions: number } =
   thresholds.status;
 
-// Ordered routes for each skill, with a default for skills without their own list.
 export const ROUTE_PROVIDERS: Record<string, string> = routes.providers;
 export const ROUTE_PACE_MARGIN: number = routes.paceMargin;
 export const ROUTE_RESERVED_PLANS: string[] = routes.reservedPlans ?? [];
 export const routeList = (skill: string): string[] => routes.skills[skill] ?? routes.default;
 const RETIRED: string[] = routes.retired;
 
-// Dated ids such as claude-haiku-4-5-20251001 take the base model's status.
 const baseModel = (model: string) => model.replace(/-\d{8}$/, "");
 export const isRetired = (model: string): boolean => RETIRED.includes(model) || RETIRED.includes(baseModel(model));
 
-// The vendor that trained a model, for independence between author and judge.
 export function familyOf(model: string): string {
   const name = model.split("/").at(-1)!;
   if (name.startsWith("claude")) return "anthropic";
@@ -377,4 +319,3 @@ export function familyOf(model: string): string {
   return name;
 }
 
-// Watch polling and HTTPS delivery bounds, kept below one poll interval.

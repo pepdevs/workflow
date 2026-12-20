@@ -1,4 +1,3 @@
-// Link the CLI into an explicit directory, or the user's local bin directory.
 import { chmodSync, existsSync, lstatSync, mkdirSync, readlinkSync, symlinkSync, unlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";

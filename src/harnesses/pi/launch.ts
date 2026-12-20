@@ -1,8 +1,5 @@
 import { type Launch, type LaunchOptions, type RunResult, jsonLines } from "../common/launch.ts";
 
-// `pi -p --mode json` prints a session event with the id, then message
-// events; the last assistant message_end holds the reply. Pi asks no
-// permissions, so read mode limits its tools.
 export function launchPi(o: LaunchOptions): Launch {
   return {
     command: "pi",

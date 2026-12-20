@@ -1,4 +1,3 @@
-// uc-15: which model does best at which skill, at what cost, from the logs.
 import { CONTEXT_BUDGET, SIZE_BAND_M_MAX, SIZE_BAND_S_MAX, sizeBand, type SizeBand } from "../catalog.ts";
 import type { Session } from "../model.ts";
 import { callCost, launchOf, modelCounts, peakContext, rootThread, rootTurns, sum } from "../facts.ts";
@@ -11,9 +10,9 @@ export type ModelRow = {
   skill: string;
   harness: string;
   model: string;
-  band: SizeBand | "unknown" | null; // implement peak-context band; other skills stay one row
+  band: SizeBand | "unknown" | null;
   sessions: number;
-  finished: number; // the last root turn completed
+  finished: number;
   judged: number;
   passed: number;
   changes: number;
@@ -22,7 +21,7 @@ export type ModelRow = {
   medianMs: number;
   medianPeak: number | null;
   estimatedPeak: boolean;
-  overBudget: number | null; // unknown when an estimate prevents exact classification
+  overBudget: number | null;
   repositorySize: { median: number | null; measured: number; estimated: boolean } | null;
 };
 
@@ -35,15 +34,11 @@ const median = (xs: number[]) => {
 
 const peakOf = (s: Session) => peakContext(s.modelCalls);
 
-// The role a session ran: the skill `wf run` launched it with. Sessions a
-// person started count for no skill, whatever skills they loaded.
 const skillsOf = (s: Session) => {
   const launched = launchOf(s)?.skill;
   return launched ? [launched] : [];
 };
 
-// The last root turn completed. Claude Code's print mode writes no turn
-// end record, so a last call that stopped without asking for tools counts too.
 const ENDS_TURN = new Set(["end_turn", "stop"]);
 function finished(s: Session): boolean {
   const last = rootTurns(s).at(-1);
@@ -52,9 +47,6 @@ function finished(s: Session): boolean {
   return ENDS_TURN.has(s.modelCalls.filter((c) => c.turnId === last.id).at(-1)?.stopReason ?? "");
 }
 
-// One row per skill, harness and model. Implement rows also split by peak-context
-// band. A session counts under the model with most turn calls in its root thread,
-// under the skill `wf run` launched it with.
 export function modelRows(sessions: Session[], evaluations: Evaluation[] = [], sizeOf?: (session: Session) => SessionSize): ModelRow[] {
   const earliest = new Map<string, Evaluation>();
   for (const evaluation of evaluations) {
@@ -110,7 +102,6 @@ export function modelRows(sessions: Session[], evaluations: Evaluation[] = [], s
   });
 }
 
-// Sums judged, passed and changes across implement bands. The join has no median.
 export function routeCounts(rows: ModelRow[]): Map<string, { judged: number; passed: number; changes: number }> {
   const out = new Map<string, { judged: number; passed: number; changes: number }>();
   for (const row of rows) {
@@ -143,7 +134,6 @@ function sortRows(rows: ModelRow[]): ModelRow[] {
   });
 }
 
-// Text table for `wf models`. Verdict columns appear when a GitHub read succeeded.
 export function modelTable(rows: ModelRow[], verdicts: boolean): string {
   const sorted = sortRows(rows);
   const bandColumn = sorted.some((r) => r.band !== null);

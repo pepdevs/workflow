@@ -1,4 +1,3 @@
-// Help text: one aligned line per command in `wf help`, details in `wf help <command>`.
 import { HARNESS_NAMES } from "../harnesses/index.ts";
 import { STATUS } from "../catalog.ts";
 

@@ -1,4 +1,3 @@
-// uc-7 and uc-14: the value of each subscription, its limit windows and its spend.
 import { billingPeriods, monthlyEur, monthlyUsd, SUBSCRIPTIONS, subscriptionOf, USD_PER_EUR, type Subscription } from "../catalog.ts";
 import { type QuotaReading, type Session } from "../model.ts";
 import { windowKey, type PlanUsage } from "../providers/index.ts";
@@ -8,8 +7,6 @@ import { callCost, callCount, sum } from "../facts.ts";
 
 type PricedCall = { at: number; sub: Subscription | null; provider: string; model: string; cost: number | null; count: number };
 
-// Each call with the subscription that paid for it. Codex reports the account's
-// plan type in its quota readings; a call takes the plan of the last reading before it.
 function pricedCalls(sessions: Session[]): PricedCall[] {
   const out: PricedCall[] = [];
   for (const s of sessions) {
@@ -24,8 +21,6 @@ function pricedCalls(sessions: Session[]): PricedCall[] {
   return out.sort((a, b) => a.at - b.at);
 }
 
-// Limit incidents per subscription, taking the subscription of the session's
-// last call before the incident. Incidents within 30 minutes of the previous one count once.
 export function limitHits(sessions: Session[]): { sub: Subscription; at: number }[] {
   const raw: { sub: Subscription; at: number }[] = [];
   for (const s of sessions) {
@@ -48,8 +43,6 @@ export function limitHits(sessions: Session[]): { sub: Subscription; at: number 
 const MONTH_MINUTES = 30.44 * 24 * 60;
 const WEEK_MINUTES = 7 * 1440;
 
-// A full window's API-equivalent cost from the cost of the share used so far,
-// a month of such windows, and that month as a multiple of the plan's price.
 export function windowProjection(cost: number, usedPercent: number, windowMinutes: number, monthlyPriceUsd: number): { window: number; month: number; multiplier: number } | null {
   if (usedPercent <= 0) return null;
   const window = (cost / usedPercent) * 100;
@@ -57,8 +50,6 @@ export function windowProjection(cost: number, usedPercent: number, windowMinute
   return { window, month, multiplier: month / monthlyPriceUsd };
 }
 
-// uc-14: the API-equivalent cost of each plan's calls since its current weekly
-// window started, as the provider reports that start.
 export function weeklySpend(sessions: Session[], usages: PlanUsage[]): Map<string, number> {
   const calls = pricedCalls(sessions);
   const out = new Map<string, number>();
@@ -71,12 +62,8 @@ export function weeklySpend(sessions: Session[], usages: PlanUsage[]): Map<strin
   return out;
 }
 
-// One limit window with the share of it that the logged calls used, from its
-// start to its last reading. A limit hit is a reading at 100%.
 type Sample = { sub: Subscription; windowMinutes: number; start: number; at: number; percent: number; cost: number };
 
-// Harness quota readings and recorded provider readings grouped into limit
-// windows, one window each however many sources reported it.
 function limitWindows(sessions: Session[], recorded: QuotaReading[]): { sub: Subscription; readings: QuotaReading[] }[] {
   const windows = new Map<string, { sub: Subscription; readings: QuotaReading[] }>();
   for (const r of [...sessions.flatMap((s) => s.quotaReadings), ...recorded]) {
@@ -86,9 +73,6 @@ function limitWindows(sessions: Session[], recorded: QuotaReading[]): { sub: Sub
     if (!windows.has(key)) windows.set(key, { sub, readings: [] });
     windows.get(key)!.readings.push(r);
   }
-  // Every window stands at 0% when it starts, so the share and the cost count from its start.
-  // A provider that resets a window early starts the next one before the old reset time,
-  // and a session still open reports the old window after that: those readings are dropped.
   const startOf = (r: QuotaReading) => r.resetsAt - r.windowMinutes * 60_000;
   const all = [...windows.values()].map((w) => ({ ...w, readings: w.readings.sort((a, b) => a.at - b.at), start: startOf(w.readings[0]) }));
   return all.flatMap((w) => {
@@ -115,8 +99,6 @@ function windowSamples(sessions: Session[], recorded: QuotaReading[]): Sample[] 
   return out;
 }
 
-// Index pairs into one window's readings, oldest first, each ending at the first
-// reading at least `step` points above the pair's start.
 export function stepSpans(used: number[], step: number): [number, number][] {
   const out: [number, number][] = [];
   let from = 0;
@@ -129,8 +111,6 @@ export function stepSpans(used: number[], step: number): [number, number][] {
   return out;
 }
 
-// uc-7: each rise of `step` points within a limit window, with its cost, the
-// multiplier a month of such use gives, and the model that spent most of it.
 function stepSamplesCommand(sessions: Session[], when: Range, recorded: QuotaReading[], step: number): string {
   const calls = pricedCalls(sessions);
   const rows: { at: number; cells: string[] }[] = [];
@@ -165,8 +145,6 @@ function stepSamplesCommand(sessions: Session[], when: Range, recorded: QuotaRea
 
 const windowName = (m: number) => (m % 1440 === 0 ? `${m / 1440}d` : `${m / 60}h`);
 
-// Calls in `when` per plan and model. A plan's row totals its models;
-// providers without a plan show as paid per token.
 function modelRows(calls: PricedCall[]): string[][] {
   const groups = new Map<string, Map<string, PricedCall[]>>();
   for (const c of calls) {
@@ -191,8 +169,6 @@ function modelRows(calls: PricedCall[]): string[][] {
 
 const monthDay = (ms: number) => day(ms).slice(5);
 
-// uc-7 default view: the plans running at `now`, with their price, next bill,
-// use of the current billing period and current weekly window.
 function overview(calls: PricedCall[], windows: ReturnType<typeof limitWindows>, now: number): string {
   const running = SUBSCRIPTIONS.filter((s) => Date.parse(s.from) <= now && (s.to === null || Date.parse(s.to) > now));
   const rows = running.map((sub) => {
@@ -218,9 +194,6 @@ function overview(calls: PricedCall[], windows: ReturnType<typeof limitWindows>,
   ].join("\n");
 }
 
-// uc-7 --history: per plan, what the logged use cost against the price and what
-// a full weekly limit is worth, then per billing period. Billing periods that
-// overlap `when` count in full.
 function history(calls: PricedCall[], hits: { sub: Subscription; at: number }[], weeks: Sample[], when: Range, now: number): string {
   const inRange = <T extends { at: number; sub: Subscription | null }>(xs: T[], sub: Subscription, a: number, b: number) =>
     xs.filter((x) => x.sub === sub && x.at >= a && x.at < b);
@@ -260,7 +233,6 @@ function history(calls: PricedCall[], hits: { sub: Subscription; at: number }[],
   ].join("\n");
 }
 
-// uc-7 --weeks: each weekly window, newest first, with the share used and its cost.
 function weekly(weeks: Sample[]): string {
   const rows = [...weeks]
     .sort((a, b) => b.start - a.start || a.sub.name.localeCompare(b.sub.name))
@@ -278,15 +250,10 @@ function weekly(weeks: Sample[]): string {
   ].join("\n");
 }
 
-// Raise when a field changes meaning or goes away; consumers check it before reading.
 export const WEEKS_SCHEMA = 1;
 
 const iso = (ms: number) => (Number.isFinite(ms) ? new Date(ms).toISOString() : null);
 
-// uc-7 --weeks --json: every weekly window whose last reading falls in `when`,
-// oldest first, for Overview's quota history. A window with no rise shows 0%.
-// A provider that has not started an idle window reports its reset a week after
-// each reading, so a window at 0% that a later one replaced before its reset never started.
 function weeklyJson(calls: PricedCall[], windows: ReturnType<typeof limitWindows>, when: Range): string {
   const weekly = windows.filter((w) => w.readings[0].windowMinutes === WEEK_MINUTES);
   const startOf = (w: (typeof weekly)[number]) => w.readings[0].at;
@@ -311,9 +278,6 @@ function weeklyJson(calls: PricedCall[], windows: ReturnType<typeof limitWindows
   return JSON.stringify({ schema: WEEKS_SCHEMA, range: { from: iso(when.from), to: iso(when.to) }, weeks }, null, 2);
 }
 
-// uc-7: the running plans, then the views the flags ask for. Windows count when
-// their last reading falls in `when`, and calls when they end in it. `now` is the
-// latest call or reading, so a fixed set of logs gives the same output every day.
 export function subscriptionsCommand(sessions: Session[], when: Range, recorded: QuotaReading[] = [], flags: Record<string, string> = {}): string {
   if (flags.s !== undefined) {
     const step = Number(flags.s);

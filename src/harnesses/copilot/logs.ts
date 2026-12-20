@@ -1,6 +1,3 @@
-// Copilot CLI logs: ~/.copilot/session-state/<session>/events.jsonl, with the
-// session name in workspace.yaml. Subagent events sit in the same file and carry
-// `agentId`. research/copilot/events-catalog.md lists the event kinds.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, sep } from "node:path";
@@ -14,8 +11,6 @@ export const copilotRoots = () => [COPILOT_LIVE, archiveDir("copilot")];
 const FILES = new Set(["events.jsonl", "workspace.yaml"]);
 export const isCopilotLog = (rel: string) => rel.split(sep).length === 2 && FILES.has(basename(rel));
 
-// Session directories by id. The first root holding an id wins, so the live
-// copy shadows the archived one. Checkpoints and file snapshots stay unread.
 const copilotIndex = cachedByRoots((roots) => {
   const out = new Map<string, string>();
   for (const root of roots) {
@@ -49,7 +44,6 @@ export function readEvents(file: string): any[] {
   });
 }
 
-// The session name Copilot generates or the user sets, from workspace.yaml.
 function workspaceName(dir: string): string | null {
   const file = join(dir, "workspace.yaml");
   if (!existsSync(file)) return null;
@@ -65,11 +59,8 @@ function workspaceName(dir: string): string | null {
   return value.replace(/^'(.*)'$/, "$1").replaceAll("''", "'");
 }
 
-// Copilot bills AI credits of one US cent; events count them in nano units.
 const nanoAiuToUsd = (n: unknown) => (typeof n === "number" ? n / 1e11 : 0);
 
-// Model usage as `session.shutdown` reports it. `inputTokens` includes cache
-// reads and writes. Gemini reports reasoning beside output, the others inside it.
 function usageOf(m: any): Usage {
   const u = m?.usage ?? {};
   const cacheRead = u.cacheReadTokens ?? 0;
@@ -85,8 +76,6 @@ function usageOf(m: any): Usage {
   };
 }
 
-// Skill and instruction text arrives as a user message inside the current
-// turn, so it starts none.
 function triggerOf(d: any, subagent: boolean): TurnTrigger | null {
   const source: string | undefined = d.source;
   if (source?.startsWith("skill-") || source === "instruction-discovery") return null;
@@ -96,12 +85,8 @@ function triggerOf(d: any, subagent: boolean): TurnTrigger | null {
   return "prompt";
 }
 
-// Tools whose `command` argument is a shell command line. `local_shell` runs
-// the commands the user types after `!`.
 export const SHELLS = new Set(["powershell", "bash", "local_shell"]);
 
-// Events that show the agent still working on the open turn. Session
-// lifecycle events such as a later resume or shutdown do not.
 const ACTIVITY = /^(assistant|tool|subagent|skill|hook)\.|^abort$|^session\.(error|compaction_complete)$/;
 
 export function loadCopilot(idOrPath: string, roots = copilotRoots(), { counts = false }: LoadOptions = {}): Session {
@@ -128,7 +113,6 @@ export function loadCopilot(idOrPath: string, roots = copilotRoots(), { counts =
   const skillSizes = new Map<string, ResultSize>();
   const spawns = new Map<string, string>();
   const compacting = new Map<string, number>();
-  // Each `assistant.turn_start` begins one model call, which ends at its last message.
   const callStart = new Map<string, number>();
   const callEnd = new Map<string, number>();
   const callDurations = new Map<string, number[]>();
@@ -169,8 +153,6 @@ export function loadCopilot(idOrPath: string, roots = copilotRoots(), { counts =
         t.spawnedByToolCallId = d.toolCallId ?? null;
         if (d.toolCallId) spawns.set(d.toolCallId, threadId);
         if (d.model) modelOf.set(threadId, d.model);
-        // Older versions log no user message for the subagent's task, so its
-        // turn starts here and adopts the message when one follows.
         if (threadId !== id && !turn) {
           const first: Turn = { id: e.id, threadId, model: modelOf.get(threadId) ?? null, trigger: "agent_message", promptText: null, startedAt: at, endedAt: at, outcome: "unknown" };
           session.turns.push(first);
@@ -189,7 +171,6 @@ export function loadCopilot(idOrPath: string, roots = copilotRoots(), { counts =
           break;
         }
         awaitingTask.delete(threadId);
-        // A message sent while the agent works steers the open turn.
         if (trigger === null || (d.delivery === "steering" && turn?.outcome === "unknown")) {
           if (turn) turn.endedAt = at;
           break;
@@ -232,12 +213,8 @@ export function loadCopilot(idOrPath: string, roots = copilotRoots(), { counts =
       case "skill.invoked_ref": {
         if (!d.name) break;
         const use: SkillUse = { threadId, turnId: turn?.id ?? null, skill: d.name, mechanism: d.trigger === "user-invoked" ? "command" : "tool" };
-        // A skill the user names is recorded just before the message that names it.
         if (d.trigger === "user-invoked") pendingSkills.push(use);
         else session.skills.push(use);
-        // The skill tool's result only confirms the load. This event carries the
-        // SKILL.md path, and the text that enters the context unless it is a _ref;
-        // the tool's telemetry reports that text's length for both.
         const call = d.trigger === "user-invoked" ? undefined : session.toolCalls.findLast((t) => t.threadId === threadId && t.name === "skill" && !t.paths.length);
         if (call && typeof d.path === "string" && d.path) {
           call.paths = [d.path];
@@ -294,7 +271,6 @@ export function loadCopilot(idOrPath: string, roots = copilotRoots(), { counts =
         compacting.delete(threadId);
         break;
       case "session.shutdown":
-        // Each shutdown repeats the totals of the whole session, resumes included.
         shutdown = { at, data: d };
         break;
     }
@@ -311,10 +287,6 @@ export function loadCopilot(idOrPath: string, roots = copilotRoots(), { counts =
   return session;
 }
 
-// Copilot reports usage per agent and model only at shutdown, so each thread
-// gets one aggregate, in its turn when the thread has one turn. Versions before agentMetrics
-// report the whole session under the root. A session without a shutdown,
-// still running or ended by a crash, has no usage.
 function aggregates(session: Session, shutdown: { at: number; data: any }, lastAt: Map<string, number>, callDurations: Map<string, number[]>): ModelCall[] {
   const d = shutdown.data;
   const root = session.id;
@@ -330,7 +302,6 @@ function aggregates(session: Session, shutdown: { at: number; data: any }, lastA
     if (!session.threads.some((t) => t.id === threadId)) session.threads.push({ id: threadId, parentId: root, name: metrics.agentDisplayName ?? metrics.agentName ?? null, agentType: metrics.agentName ?? null, spawnedByToolCallId: null });
     const usage = emptyUsage();
     for (const m of modelUsages) for (const k of Object.keys(usage) as (keyof Usage)[]) usage[k] += m.usage[k];
-    // A thread with one turn spent all its usage in that turn.
     const turns = session.turns.filter((t) => t.threadId === threadId);
     out.push({
       kind: "turn_aggregate",

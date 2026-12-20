@@ -1,16 +1,13 @@
-// uc-22: merged changes per clone as JSON, for Overview's rework figures.
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { repositoryEntries } from "../catalog.ts";
 import { changesOf } from "../repos/changes.ts";
 import { parseWhen } from "./find.ts";
 
-// Raise when a field changes meaning or goes away; consumers check it before reading.
 export const CHANGES_SCHEMA = 1;
 
 const iso = (ms: number) => (Number.isFinite(ms) ? new Date(ms).toISOString() : null);
 
-// The changes merged in the range into each clone's default branch; the catalog's clones by default.
 export function changesCommand(flags: Record<string, string>, clones: string[], now: number): string {
   const when = parseWhen(flags.d ?? "30", now);
   const dirs = clones.length ? clones : Object.values(repositoryEntries).map((e) => e.path);

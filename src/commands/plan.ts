@@ -1,10 +1,8 @@
-// uc-17: what a plan cost, across the sessions `wf run` launched for it.
 import { type Session } from "../model.ts";
 import { callCost, launchOf, modelCounts, rootTurns, sum } from "../facts.ts";
 import { ADAPTER_OF, loadAll, parseWhen, shortIds } from "./find.ts";
 import { dur, table, usd } from "./format.ts";
 
-// `7`, `0007`, `workflow#7` and `pepdevs/workflow#0007` all name plan 0007 of pepdevs/workflow.
 export function planMatches(query: string, plan: string): boolean {
   const split = (text: string) => {
     const at = text.lastIndexOf("#");
@@ -36,8 +34,6 @@ export function planCommand(query: string, flags: Record<string, string>, base: 
   });
   if (launched.length === 0) return `No wf run session names plan ${query} in the window. Widen it with -d.`;
   const plans = [...new Set(launched.map((s) => launchOf(s)!.plan!))];
-  // The sessions that launched them. Their whole cost includes unrelated work, so they
-  // show as information and stay out of the plan's total.
   const parentKeys = new Set(launched.map((s) => launchOf(s)!.parent).filter((p) => p !== null).map((p) => key(p!.harness, p!.id)));
   const launchers = sessions.filter((s) => parentKeys.has(key(ADAPTER_OF[s.harness], s.id)) && !launched.includes(s));
   const ids = shortIds(sessions.map((s) => s.id));
