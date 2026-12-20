@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync, type Stats } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, sep } from "node:path";
 import { classifyApiError, shellCategory, toolCategory } from "../../catalog.ts";
@@ -25,10 +25,27 @@ export function findClaudeJobs(prefix: string, roots?: string[]): string[] {
     }) : []);
 }
 
+type RootLog = { rel: string; file: string; stat: Stats };
+const rootLogsByIndex = new WeakMap<Map<string, string>, Map<string, RootLog>>();
+
+function rootLogs(index: Map<string, string>): Map<string, RootLog> {
+  let byId = rootLogsByIndex.get(index);
+  if (byId) return byId;
+  byId = new Map();
+  for (const [rel, file] of [...index].sort(([a], [b]) => a.localeCompare(b))) {
+    if (rel.split(sep).length !== 2 || !rel.endsWith(".jsonl")) continue;
+    const id = basename(rel, ".jsonl");
+    const stat = statSync(file);
+    const kept = byId.get(id);
+    if (!kept || stat.size > kept.stat.size) byId.set(id, { rel, file, stat });
+  }
+  rootLogsByIndex.set(index, byId);
+  return byId;
+}
+
 export function listClaude(roots = claudeRoots()): SessionRef[] {
-  return [...claudeIndex(roots, true)]
-    .filter(([rel]) => rel.split(sep).length === 2 && rel.endsWith(".jsonl"))
-    .map(([rel, file]) => ({ ref: file, id: basename(rel, ".jsonl"), updatedAt: statSync(file).mtimeMs }))
+  return [...rootLogs(claudeIndex(roots, true))]
+    .map(([id, { file, stat }]) => ({ ref: file, id, updatedAt: stat.mtimeMs }))
     .sort((a, b) => a.ref.localeCompare(b.ref));
 }
 
@@ -51,9 +68,10 @@ export function claudeRemoteState(id: string, live = CLAUDE_LIVE): { logged: boo
 }
 
 function findClaudeSession(idOrPath: string, roots: string[]): string {
-  for (const [rel, file] of claudeIndex(roots)) {
-    if (file === idOrPath || (rel.split(sep).length === 2 && basename(rel) === `${idOrPath}.jsonl`)) return rel;
-  }
+  const index = claudeIndex(roots);
+  const byId = rootLogs(index).get(idOrPath);
+  if (byId) return byId.rel;
+  for (const [rel, file] of index) if (file === idOrPath) return rel;
   throw new Error(`no Claude Code session matches ${idOrPath}`);
 }
 
