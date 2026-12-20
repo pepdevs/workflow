@@ -79,7 +79,8 @@ export function sessionFiles(idOrPath: string, roots: string[]): [string, string
   const index = claudeIndex(roots);
   const rootRel = findClaudeSession(idOrPath, roots);
   const subPrefix = join(rootRel.replace(/\.jsonl$/, ""), "subagents") + sep;
-  return [[rootRel, index.get(rootRel)!], ...[...index].filter(([rel]) => rel.startsWith(subPrefix)).sort()];
+  const isSubagentLog = (rel: string) => rel.startsWith(subPrefix) && !rel.slice(subPrefix.length).includes(sep);
+  return [[rootRel, index.get(rootRel)!], ...[...index].filter(([rel]) => isSubagentLog(rel)).sort()];
 }
 
 export function readRecords(file: string): any[] {
