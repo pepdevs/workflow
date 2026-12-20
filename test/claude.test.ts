@@ -67,6 +67,37 @@ test("Claude Code session logged in two project folders counts once from its lon
   }
 });
 
+test("Claude Code reads subagents only from the subagents folder itself, not its nested folders", () => {
+  const root = mkdtempSync("test/claude-nested-subagent-");
+  try {
+    const id = "00000000-0000-4000-8000-000000000006";
+    const record = (type: string, uuid: string, at: string, message: object) =>
+      JSON.stringify({ type, sessionId: id, uuid, timestamp: at, message });
+    const reply = (uuid: string, at: string, content: object[]) =>
+      record("assistant", uuid, at, { id: `m-${uuid}`, model: "claude-opus-5", role: "assistant", stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 }, content });
+    const project = join(root, "claude", "project");
+    const subagents = join(project, id, "subagents");
+    mkdirSync(join(subagents, "workflows", "wf_0001"), { recursive: true });
+    writeFileSync(join(project, `${id}.jsonl`), [
+      record("user", "u1", "2002-02-14T10:00:00.000Z", { role: "user", content: "Review the chart." }),
+      reply("a1", "2002-02-14T10:00:01.000Z", [{ type: "tool_use", id: "t1", name: "Agent", input: { prompt: "Check the axis." } }]),
+      record("user", "r1", "2002-02-14T10:00:09.000Z", { role: "user", content: [{ type: "tool_result", tool_use_id: "t1", content: "ok" }] }),
+    ].join("\n") + "\n");
+    writeFileSync(join(subagents, "agent-a1.jsonl"), [
+      record("user", "s1", "2002-02-14T10:00:02.000Z", { role: "user", content: "Check the axis." }),
+      reply("s2", "2002-02-14T10:00:08.000Z", [{ type: "text", text: "Fine." }]),
+    ].join("\n") + "\n");
+    writeFileSync(join(subagents, "agent-a1.meta.json"), JSON.stringify({ agentType: "reviewer", toolUseId: "t1" }));
+    writeFileSync(join(subagents, "workflows", "wf_0001", "journal.jsonl"), JSON.stringify({ type: "launched" }) + "\n");
+    const session = ADAPTERS.claude.load(id, [join(root, "claude")]);
+    assert.deepEqual(session.threads.map((t) => [t.id, t.agentType]), [[id, null], ["a1", "reviewer"]]);
+    const detail = JSON.parse(String(run(["detail", "-d", "2002-02-14", "--root", root])));
+    assert.deepEqual(detail.sessions.map((s: any) => s.subagents.map((a: any) => [a.id, a.startedAt])), [[["a1", "2002-02-14T10:00:02.000Z"]]]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("Claude Code web calls carry their query or URL and form chains", () => {
   const root = mkdtempSync("test/claude-web-");
   try {
