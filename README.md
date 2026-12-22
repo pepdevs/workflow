@@ -83,14 +83,6 @@ prompt; a session can run it on itself.
 `--add-dir <dir>`, repeatable, gives a Claude or Codex session another folder to read, such as a private
 folder outside the worktree; `wf run` refuses it for other harnesses.
 
-[`skills/delegate`](skills/delegate/SKILL.md) teaches an agent to route, launch, watch and check
-sessions through `wf`. Install it with the [Skills CLI](https://github.com/vercel-labs/skills), and
-its companions from [pepdevs/skills](https://github.com/pepdevs/skills):
-
-```sh
-npx --yes skills@1.7.2 add pepdevs/workflow --skill delegate --agent codex --global --copy --yes
-```
-
 ## Code
 
 | Path | Owns |
@@ -106,7 +98,6 @@ npx --yes skills@1.7.2 add pepdevs/workflow --skill delegate --agent codex --glo
 | `data/` | Public prices, thresholds, web tool backends and neutral defaults |
 | `test/` | Golden, adapter, guard and table tests. `config/`, `archive/` and `invented/` hold invented inputs, `fixtures/`, `fixture-variants/` and `job-fixtures/` redacted logs, `golden/` the expected output |
 | `scripts/` | Check, setup, fixture cutting and pseudonymization, README images, the public audit |
-| `skills/delegate/` | The agent skill that drives `wf` |
 | `export-allowlist.json` | Every published file, its mode and binary fingerprints |
 
 A command runs in four steps: `src/cli.ts` picks one function in `src/commands/`; that function
