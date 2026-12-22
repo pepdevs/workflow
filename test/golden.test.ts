@@ -682,6 +682,7 @@ test("uc-20 repository and model cases", () => {
       ["worktree before removal", () => repository(join(root, "clone-o1"))],
       ["worktree after removal", () => (git(clone, "worktree", "remove", join(root, "clone-o1")), repository(join(root, "clone-o1")))],
       ["removed directory with a logged repository URL", () => repository(join(root, "gone"), "https://github.com/fixture/logged.git")],
+      ["removed worktree inside a checkout outside the catalog", () => repository(join(other, ".claude/worktrees/gone"))],
       ["directory outside Git", () => repository(outside)],
       ["missing directory without evidence", () => repository(join(root, "gone"))],
       ["redacted logged repository", () => repository(join(root, "gone"), "<text>")],
