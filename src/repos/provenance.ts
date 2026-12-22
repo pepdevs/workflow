@@ -15,6 +15,12 @@ function inside(parent: string, child: string): boolean {
   return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 }
 
+function nearestStanding(directory: string): string {
+  let standing = directory;
+  while (!existsSync(standing) && dirname(standing) !== standing) standing = dirname(standing);
+  return standing;
+}
+
 export class ProvenanceCall {
   private readonly worktrees = new Map<string, string[]>();
   private readonly commands = new Map<string, string | null>();
@@ -93,10 +99,10 @@ export class ProvenanceCall {
     if (!readClones || !cwd) return null;
     const matches = this.matches(cwd);
     if (matches.length === 1) return matches[0].split("/").at(-1)!;
-    if (!existsSync(cwd)) return null;
-    const origin = repositoryOfRemote(this.git(cwd, ["remote", "get-url", "origin"]) ?? undefined);
+    const standing = nearestStanding(cwd);
+    const origin = repositoryOfRemote(this.git(standing, ["remote", "get-url", "origin"]) ?? undefined);
     if (origin) return origin;
-    const common = this.git(cwd, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+    const common = this.git(standing, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
     if (!common) return null;
     return basename(common) === ".git" ? basename(dirname(common)) : basename(common).replace(/\.git$/, "");
   }
