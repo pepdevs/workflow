@@ -18,7 +18,8 @@ export function readLines(file: string): Line[] {
     .map((l) => JSON.parse(l));
 }
 
-const IGNORED = /"payload":\{"type":"(?:reasoning|custom_tool_call|message)"|"item":\{"type":"(?:Reasoning|AgentMessage)"|"type":"compacted"/;
+const IGNORED = /"payload":\{"type":"(?:reasoning|custom_tool_call|message)"|"item":\{"type":"(?:Reasoning|AgentMessage)"/;
+const COMPACTED = /^[^{]*\{[^{]*"type":"compacted"/;
 const OUTPUT_KEYS = ["stdout", "stderr", "aggregated_output", "formatted_output"].map((k) => Buffer.from(`,"${k}":"`));
 const QUOTE = 34;
 
@@ -91,8 +92,11 @@ function readRecords(file: string, counts: boolean): Line[] {
     if (end < 0) end = buf.length;
     if (end > start) {
       const head = buf.toString("latin1", start, Math.min(end, start + 300));
+      const timestamp = /"timestamp":"([^"]*)"/.exec(head)?.[1] ?? "";
       if (head.includes('"type":"custom_tool_call_output"')) {
-        out.push({ timestamp: /"timestamp":"([^"]*)"/.exec(head)?.[1] ?? "", type: "response_item", payload: { type: "custom_tool_call_output" } });
+        out.push({ timestamp, type: "response_item", payload: { type: "custom_tool_call_output" } });
+      } else if (COMPACTED.test(head)) {
+        out.push({ timestamp, type: "compacted", payload: {} });
       } else if (!IGNORED.test(head)) {
         try {
           out.push(JSON.parse(head.includes('"type":"CommandExecution"') ? withoutOutput(buf, start, end, counts) : buf.toString("utf8", start, end)));
@@ -225,6 +229,8 @@ export function loadCodex(idOrPath: string, roots = codexRoots(), { counts = fal
     let boundary: number | null = null;
     const hasUsageRecords = lines.some((l) => l.type === "token_usage_record");
     let lastTotal = -1;
+    let contextTokens: number | null = null;
+    let compactedAt: number | null = null;
 
     for (const l of lines) {
       const at = Date.parse(l.timestamp);
@@ -377,6 +383,15 @@ export function loadCodex(idOrPath: string, roots = codexRoots(), { counts = fal
         }
       } else if (l.type === "response_item" && p.type === "custom_tool_call_output") {
         boundary = at;
+      }
+      if (l.type === "compacted") compactedAt = contextTokens === null ? null : at;
+      const reported = l.type === "token_usage_record" ? p.usage : l.type === "event_msg" && p.type === "token_count" ? p.info?.last_token_usage : null;
+      if (Number.isFinite(reported?.total_tokens)) {
+        if (compactedAt !== null && contextTokens !== null) {
+          session.compactions.push({ threadId, turnId: currentTurn, startedAt: compactedAt, endedAt: compactedAt, trigger: "unknown", preTokens: contextTokens, postTokens: reported.total_tokens });
+          compactedAt = null;
+        }
+        contextTokens = reported.total_tokens;
       }
       if (l.type === "event_msg" && p.type === "token_count" && p.rate_limits?.limit_id === "codex") {
         for (const w of [p.rate_limits.primary, p.rate_limits.secondary]) {

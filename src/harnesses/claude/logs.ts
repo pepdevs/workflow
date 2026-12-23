@@ -95,11 +95,27 @@ function parseRecords(text: string, seen: Set<string>): any[] {
     .filter((r) => typeof r.uuid !== "string" || (!seen.has(r.uuid) && seen.add(r.uuid)));
 }
 
-const startsRootTurn = (r: any) =>
-  r.type === "user" && r.timestamp && typeof r.message?.content === "string" && !r.isMeta && !r.message.content.startsWith("<local-command");
+const INTERRUPTED = "[Request interrupted by user";
+const REMINDERS = /<system-reminder\b[^>]*>[^]*?<\/system-reminder>/g;
+
+function blocksPrompt(blocks: any[]): string | null {
+  if (!blocks.every((b) => b?.type === "text" || b?.type === "image")) return null;
+  const typed = blocks.filter((b) => b.type === "text").map((b) => String(b.text ?? "").replace(REMINDERS, "").trim()).filter(Boolean).join("\n");
+  if (typed.startsWith(INTERRUPTED)) return null;
+  return typed || (blocks.some((b) => b.type === "image") ? "[Image]" : null);
+}
+
+function promptOf(r: any): string | null {
+  const content = r.message?.content;
+  if (r.isMeta) return null;
+  if (typeof content === "string") return content.startsWith("<local-command") ? null : content;
+  return Array.isArray(content) ? blocksPrompt(content) : null;
+}
+
+const startsRootTurn = (r: any) => r.type === "user" && Boolean(r.timestamp) && promptOf(r) !== null;
 const startsSubagentTurn = (r: any) => r.type === "user" && Boolean(r.timestamp);
 
-const TURN_START = Buffer.from('"role":"user","content":"');
+const TURN_STARTS = ['"', '[{"type":"text"', '[{"type":"image"'].map((content) => Buffer.from(`"role":"user","content":${content}`));
 const USER = Buffer.from('"type":"user","message":{"role":"user"');
 const USER_BLOCKS = Buffer.from('"type":"user","message":{"role":"user","content":[');
 const ASSISTANT = Buffer.from('"role":"assistant"');
@@ -173,7 +189,7 @@ function lastTurnRange(buf: Buffer): [number, number] | null {
   let lastEnd: number | null = null;
   let from = 0;
   eachLineBack(buf, buf.length, (start, end) => {
-    const record = buf.subarray(start, end).indexOf(TURN_START) >= 0 ? JSON.parse(buf.toString("utf8", start, end)) : null;
+    const record = TURN_STARTS.some((needle) => buf.subarray(start, end).indexOf(needle) >= 0) ? JSON.parse(buf.toString("utf8", start, end)) : null;
     const turn = record && startsRootTurn(record) ? Date.parse(record.timestamp) : null;
     const at = turn ?? lineAt(buf, start, end);
     if (latest !== null && at !== null && at < latest) return (from = end + 1), true;
@@ -295,12 +311,10 @@ export function loadClaude(idOrPath: string, roots = claudeRoots(), { counts = f
 
       if (r.type === "user") {
         const content = r.message?.content;
-        const startsTurn =
-          (typeof content === "string" && !r.isMeta && !content.startsWith("<local-command")) ||
-          (isSubagent && turn === null);
-        if (startsTurn) {
+        const prompt = promptOf(r);
+        if (prompt !== null || (isSubagent && turn === null)) {
           if (!isSubagent) session.result = null;
-          const text = typeof content === "string" ? content : content.map((b: any) => b.text ?? "").join("\n");
+          const text = prompt ?? (typeof content === "string" ? content : content.map((b: any) => b.text ?? "").join("\n"));
           if (turn && turn.endedAt === null) turn.endedAt = Math.max(turn.startedAt, boundary ?? turn.startedAt);
           turn = {
             id: isSubagent ? `${threadId}:${r.uuid}` : r.uuid,
@@ -326,7 +340,7 @@ export function loadClaude(idOrPath: string, roots = claudeRoots(), { counts = f
                 t.status = b.is_error ? "failed" : "ok";
                 Object.assign(t, resultSize(b.content, counts));
               }
-            } else if (b.type === "text" && String(b.text).startsWith("[Request interrupted by user")) {
+            } else if (b.type === "text" && String(b.text).startsWith(INTERRUPTED)) {
               session.incidents.push({ turnId: turn?.id ?? null, threadId, at, kind: "interrupted", detail: null });
               if (turn) {
                 turn.outcome = "interrupted";
