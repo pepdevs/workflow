@@ -19,11 +19,12 @@ Workflow reads local agent logs, derives a session model, and launches, lists, a
 14. Keep the operator's private terms in `~/.config/workflow/private-terms.json`, outside the tree, because this repository is public; the pre-push hook needs that file and scans tracked files and pushed commit messages, and `python3 scripts/public-check.py --text -` checks a pull request's text before it is posted. Revisit when a CI job holds the terms as a secret.
 15. Format money columns with one decimal and durations as h:mm:ss through shared formatters; align columns and keep help descriptions short, so tables support visual inspection. Revisit when another output format needs different precision.
 
-<!-- baseline:structure v3. Synced from pepdevs/baseline: edit the block there, then run baseline sync. -->
+<!-- baseline:structure v4. Synced from pepdevs/baseline: edit the block there, then run baseline sync. -->
 ## Structure
 
 `structure.toml` holds the zones, confined names, roots and exemptions. `baseline structure` checks them, and `baseline check` runs it.
 
+- Run `baseline map` first to find where the checks, terms and other key things live, when `structure.toml` declares a `[map]`. Each slot names a file, a heading in one or a command, and `baseline check` resolves it.
 - Import a zone's files from outside it only through its entry files (`[[zone]]`).
 - Write a confined name only in the files its `[[confine]] only` allows; its `reason` says why.
 - Delete dead code: imports from the roots in `[dead] entries` reach every source file, and another file imports every name a file other than a root exports.
@@ -43,15 +44,15 @@ The pre-push hook runs `baseline gate --hook`, which refuses a push that breaks 
 - Never push to `main`. Open one pull request per branch and squash-merge it, through `baseline merge <pr>` where the repository has `gates.toml`; the pull request title becomes the commit subject on `main`, so it is a Conventional Commit too.
 <!-- /baseline:git -->
 
-<!-- baseline:local-checks v3. Synced from pepdevs/baseline: edit the block there, then run baseline sync. -->
+<!-- baseline:local-checks v4. Synced from pepdevs/baseline: edit the block there, then run baseline sync. -->
 ## Local checks
 
 - Run `baseline` from the machine install. `.baseline-version` at the repository root names the version, such as `v0.7.0`, and the `baseline` launcher on `PATH` runs it; `baseline install` installs a version the machine lacks. Keep baseline out of `package.json`.
-- Run `baseline check` and the repository's check from the tracked `.githooks/pre-push` hook. `npm run setup` sets `core.hooksPath` to `.githooks`; a fresh worktree installs its dependencies before its first push.
+- Run `baseline check` and the repository's check from the tracked `.githooks/pre-push` hook. Set `core.hooksPath` to `.githooks` once per clone, with `npm run setup` where `package.json` has it and `git config core.hooksPath .githooks` elsewhere. A fresh worktree of a repository with dependencies installs them before its first push.
 - With `gates.toml`, the hook runs `baseline gate --hook`: a pushed commit that already holds a receipt for the hook's tier passes at once, so a push after a passed tier runs nothing again.
 - Call `baseline` only from the hook, gates and a shell on a machine that installed it, never from a script CI or an image build runs. Baseline is private and those hosts have no install, so they run the repository's code checks alone.
 - When an edit hook reports a problem in the file just written, fix it before the next edit.
 - Run checks and gates in the foreground and read their last line. They block until they pass or fail, so a background run polled with `sleep` only adds waiting.
 - Fix a failing check and push again through the hook. `--no-verify` or `core.hooksPath=/dev/null` hides the failure.
-- Run tests and checks in GitHub Actions only on `workflow_dispatch`: Actions minutes are billed for private repositories, and the hook already gates each push.
+- Run tests and checks in GitHub Actions only on `workflow_dispatch`: the hook already gates each push, and private repositories pay for Actions minutes.
 <!-- /baseline:local-checks -->
