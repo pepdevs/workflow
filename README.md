@@ -33,7 +33,8 @@ prints the categories and total as one document for another tool to keep.
 
 **What did each session do, step by step?** `wf digest [-d when]` prints each session of the range as
 plain text: its repository, skill, time and tokens, the first line of its first prompt, and one line
-per tool call with its duration, tokens and what it ran, never what it returned. Another tool reads it
+per tool call with its duration, tokens, what it ran and the purpose the agent gave it, never what it
+returned. Another tool reads it
 to name the jobs that repeat.
 
 The images are real `wf` output over invented sessions. `npm run showcase` regenerates them.

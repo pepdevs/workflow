@@ -7,14 +7,16 @@ import { day, dur, oneLine, tok } from "./format.ts";
 
 const ASK_WIDTH = 200;
 const WHAT_WIDTH = 60;
+const PURPOSE_WIDTH = 160;
 const SHELL_WORDS = 3;
+const LEADING_CD = /^\s*cd\s+(?:"[^"]*"|'[^']*'|[^\s;&|"']+)\s*(?:&&|;|\n)\s*/;
 
 const baseName = (path: string) => path.split("/").filter(Boolean).at(-1) ?? path;
 
 const plainWord = (word: string) => word.length <= 40 && !/^-|[=$"'`@;|&<>()*?]|:\/\//.test(word);
 
 function shellWhat(command: string): string {
-  const words = (command.split("\n")[0] ?? "").trim().split(/\s+/);
+  const words = (command.replace(LEADING_CD, "").split("\n")[0] ?? "").trim().split(/\s+/);
   while (words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0]!)) words.shift();
   const [program, ...rest] = words;
   if (!program) return "shell";
@@ -88,7 +90,7 @@ function digestOf(s: Session, provenance: ProvenanceCall, launchers: Set<string>
     const took = t.startedAt !== null && t.endedAt !== null ? dur(t.endedAt - t.startedAt) : "-";
     const who = t.threadId === root ? "main" : labels.get(t.threadId) ?? "subagent";
     const used = tokens.get(t);
-    lines.push([String(i + 1), at, took, who, t.category, t.status === "failed" ? "FAILED" : "ok", stepWhat(t), used === null || used === undefined ? "-" : tok(used)].join(" | "));
+    lines.push([String(i + 1), at, took, who, t.category, t.status === "failed" ? "FAILED" : "ok", stepWhat(t), used === null || used === undefined ? "-" : tok(used), t.description === null ? "-" : oneLine(t.description, PURPOSE_WIDTH)].join(" | "));
   });
   return { startedAt: start, session, text: lines.join("\n") };
 }
@@ -100,6 +102,6 @@ export function digestCommand(flags: Record<string, string>, base: string | unde
   const provenance = new ProvenanceCall();
   const digests = loaded.filter((s) => activeIn(s, when)).map((s) => digestOf(s, provenance, launchers, base))
     .sort((a, b) => a.startedAt - b.startedAt || (a.session < b.session ? -1 : 1));
-  const head = `digest ${day(when.from)}..${Number.isFinite(when.to) ? day(when.to) : ""}  sessions ${digests.length}  steps: n | at | took | thread | category | result | what | tokens`;
+  const head = `digest ${day(when.from)}..${Number.isFinite(when.to) ? day(when.to) : ""}  sessions ${digests.length}  steps: n | at | took | thread | category | result | what | tokens | purpose`;
   return [head, ...digests.map((d) => d.text)].join("\n\n");
 }

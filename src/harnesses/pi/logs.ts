@@ -172,6 +172,7 @@ export function loadPi(idOrPath: string, roots = piRoots(), { counts = false }: 
         category: "shell",
         shellCategory: shellCategory(m.command ?? ""),
         command: m.command ?? null,
+        description: null,
         origin: "user",
         startedAt: m.timestamp ?? null,
         endedAt: at,
