@@ -130,16 +130,17 @@ export function webUse(name: string, args: any): WebUse | null {
   return { action, target: target ?? null };
 }
 
-export function toolTarget(args: any, command: string | null, name: string): { paths: string[]; lines: string | null; web: WebUse | null } {
+export function toolTarget(args: any, command: string | null, name: string): { paths: string[]; lines: string | null; web: WebUse | null; description: string | null } {
   const web = webUse(name, args);
-  if (command) return { ...shellReads(command), web };
-  if (!args || typeof args !== "object") return { paths: [], lines: null, web };
+  const description = typeof args?.description === "string" && args.description.trim() !== "" ? args.description : null;
+  if (command) return { ...shellReads(command), web, description };
+  if (!args || typeof args !== "object") return { paths: [], lines: null, web, description };
   const paths = PATH_ARGS.map((k) => args[k]).filter((p): p is string => typeof p === "string" && p !== "");
   if (Array.isArray(args.paths)) paths.push(...args.paths.filter((p: unknown): p is string => typeof p === "string"));
   const range = Array.isArray(args.view_range) && args.view_range.length === 2
     ? `${args.view_range[0]}-${args.view_range[1] === -1 ? "" : args.view_range[1]}`
     : lineRange(args.offset, args.limit);
-  return { paths, lines: range, web };
+  return { paths, lines: range, web, description };
 }
 
 function resultText(content: unknown): string | null {

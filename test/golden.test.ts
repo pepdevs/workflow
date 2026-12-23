@@ -572,6 +572,7 @@ test("every golden file belongs to a use case", () => {
   expected.add("uc-20-repository-cases.txt");
   expected.add("uc-1-claude-job.txt");
   expected.add("uc-25-invented.txt");
+  expected.add("uc-26-invented.txt");
   const stale = readdirSync("test/golden").filter((f) => !expected.has(f));
   if (update) for (const f of stale) rmSync(`test/golden/${f}`);
   else assert.deepEqual(stale, []);
@@ -592,6 +593,19 @@ test("uc-25 subagents, a failed call and a compaction", () => {
   const golden = `$ wf ${args.join(" ")}\n${output}\n`;
   if (update) writeFileSync("test/golden/uc-25-invented.txt", golden);
   assert.equal(golden, readFileSync("test/golden/uc-25-invented.txt", "utf8"));
+});
+
+test("uc-26 digest holds steps and no output", () => {
+  const args = ["digest", "-d", "2002-03-05", "--root", "test/invented"];
+  const output = String(run(args));
+  assert.match(output, /^session claude:0d3e7a11\S+  repository -  skill -  model claude-opus-5 .*  steps 8  tokens 245k$/m);
+  assert.match(output, /\| main \| shell \| FAILED \| npm test \| 21k \| Run the invented tests$/m);
+  assert.match(output, /\| Explore \| search \| ok \| Grep src \| 5k \| -$/m);
+  assert.equal(output.split("\n").filter((l) => /^\d+ \| /.test(l)).length, 8);
+  assert.doesNotMatch(output, /\/fixture|compact<\/command/);
+  const golden = `$ wf ${args.join(" ")}\n${output}\n`;
+  if (update) writeFileSync("test/golden/uc-26-invented.txt", golden);
+  assert.equal(golden, readFileSync("test/golden/uc-26-invented.txt", "utf8"));
 });
 
 test("uc-1 Claude job prefixes", () => {
@@ -730,7 +744,7 @@ test("uc-21 prompt cases", () => {
   });
   const spawn = (id: string, turnId: string, child: string, when: string): Session["toolCalls"][number] => ({
     id, threadId: "t", turnId, name: "Agent", category: "agent", shellCategory: null, command: null, origin: "model",
-    startedAt: at(when), endedAt: at(when) + 1_000, status: "ok", spawnsThreadId: child, paths: [], lines: null, web: null, resultChars: null, resultLines: null, resultWords: null,
+    startedAt: at(when), endedAt: at(when) + 1_000, status: "ok", spawnsThreadId: child, paths: [], lines: null, web: null, description: null, resultChars: null, resultLines: null, resultWords: null,
   });
   const session = (harness: Session["harness"], id: string, parts: Partial<Session>): Session => ({
     harness, id, title: null, cwd: null, harnessVersion: null, threads: [thread("t", null)], turns: [], modelCalls: [], toolCalls: [],

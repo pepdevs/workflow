@@ -182,6 +182,10 @@
       "mode": "0644"
     },
     {
+      "path": "src/commands/digest.ts",
+      "mode": "0644"
+    },
+    {
       "path": "src/commands/export.ts",
       "mode": "0644"
     },
@@ -1067,6 +1071,14 @@
     },
     {
       "path": "test/golden/uc-25.txt",
+      "mode": "0644"
+    },
+    {
+      "path": "test/golden/uc-26-invented.txt",
+      "mode": "0644"
+    },
+    {
+      "path": "test/golden/uc-26.txt",
       "mode": "0644"
     },
     {

@@ -168,6 +168,21 @@ const HELP: Record<string, Help> = {
       "or path is included. schema rises when a field changes.",
     ],
   },
+  digest: {
+    group: "Across sessions", args: "", line: "each session as a short list of steps, without outputs",
+    detail: [
+      "wf digest [-d when] [--root dir]",
+      `${WHEN}; 14 days by default`,
+      "Plain text, one block per session the range holds: repository, skill, model, start, time, steps",
+      "and tokens, its branches, the first line of its first prompt, then one line per tool call:",
+      "start, duration, thread, category, result, what it ran, its tokens and its purpose. What it ran is a shell",
+      "command's program and first plain words, after a leading cd, or a tool and the name of the file it used.",
+      "Purpose is the description the agent wrote with the call, - when it wrote none.",
+      "Tokens are the model call that issued the step, shared among the steps it issued.",
+      "No other tool input, output, reply or path is included. A description or first prompt can hold",
+      "private text, so keep the output on the machine that wrote it.",
+    ],
+  },
   changes: {
     group: "Across sessions", args: "", line: "merged branches and the lines still theirs, as JSON",
     detail: [

@@ -222,7 +222,7 @@ function loadThread(idOrPath: string, roots: string[], { counts = false }: LoadO
     if (!tool) {
       tool = { id: callId, threadId: id, turnId: turnAt(at)?.id ?? null, name,
         category: CATEGORIES[name] ?? toolCategory(name),
-        shellCategory: command ? shellCategory(command) : null, command,
+        shellCategory: command ? shellCategory(command) : null, command, description: null,
         origin: "model", startedAt: at, endedAt: null, status: "unknown", spawnsThreadId: null,
         paths: [], lines: null, web: webUse(name, u.rawInput), ...UNKNOWN_SIZE };
       tools.set(callId, tool);
@@ -230,9 +230,10 @@ function loadThread(idOrPath: string, roots: string[], { counts = false }: LoadO
     }
     if (command && !tool.command) { tool.command = command; tool.shellCategory = shellCategory(command); }
     if (u.rawInput && Object.keys(u.rawInput).length && !tool.paths.length) {
-      const web = tool.web;
+      const { web, description } = tool;
       Object.assign(tool, toolTarget(u.rawInput, tool.command, name));
       if (web?.target && !tool.web?.target) tool.web = web;
+      tool.description ??= description;
     }
     const query = u.rawOutput?.action?.query;
     if (tool.web && typeof query === "string" && query) tool.web = { action: "search", target: query };

@@ -72,6 +72,7 @@ export type ToolCall = {
   category: string;
   shellCategory: string | null;
   command: string | null;
+  description: string | null;
   origin: "model" | "user";
   startedAt: number | null;
   endedAt: number | null;

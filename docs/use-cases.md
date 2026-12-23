@@ -129,6 +129,20 @@ What happened inside each session, turn by turn and tool by tool, in a form a to
 wf detail -d 2002-02-14..2002-03-15
 ```
 
+## uc-26 A session as a digest
+
+What was each session doing, step by step, in a form an agent can read in one pass to name the jobs that repeat? `wf digest` prints plain text for the sessions `wf prompts` selects, 14 days by default, each whole and in order of start. A session opens with one line (`session`, `repository`, `skill`, `model`, `started`, `time`, `steps`, `tokens`, as `wf export` derives them), its `branches` as `wf prompts` lists them, and `ask`, the first line of its first prompt cut at 200 characters.
+
+- Each step is one tool call a model made, in order of start: its number, start as the time since the session began, duration, thread (`main`, or the subagent's type), category, result (`ok` or `FAILED`), what it ran, its tokens and its purpose.
+- What it ran is the program of a shell command, after a leading `cd`, with up to two plain words after it, as in `git push`, or a tool's name with the file it used, as in `Read app.ts`. A word with a quote, `$`, `=`, `@`, a URL or a flag ends it. The command's other text, its output, the reply and every path above the file's name stay out.
+- Tokens are the uncached input, cache read, cache write and output of the model call that issued the step, shared equally among the steps that call issued; for Grok Build and Copilot, the turn's, shared among the turn's steps. `-` marks a step with no call before it.
+- Its purpose is the description the agent wrote with the call, such as `Run the tests`, cut at 160 characters. `-` marks a call without one.
+- The digest holds the first line of each prompt and each description, so it stays on the machine that wrote it. `test/golden/uc-26.txt` holds the invented fixtures' digest, and `test/golden/uc-26-invented.txt` an invented Claude Code session whose command output and text are checked to be absent.
+
+```
+wf digest -d 2002-02-14..
+```
+
 ## uc-22 Merged changes and the lines still theirs
 
 Did the work hold? `wf changes` prints one JSON document with each branch merged into a clone's default branch in the range, as the clone last fetched it. A change is the commits one branch brought in by a merge commit: GitHub's `Merge pull request #N from owner/branch`, or git's `Merge branch 'name'`. Clones default to the repository catalog; named directories replace it.
